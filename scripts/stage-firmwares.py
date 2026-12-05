@@ -13,7 +13,8 @@ openhouse-installer looks for it:
 
 usage: stage-firmwares.py PACKAGE_DIR      (needs arm-none-eabi-gcc with newlib)
 With OPENHOUSE_FIRMWARES set to a firmwares/ folder already built (CI's firmware job, scripts/build-all.sh), that
-folder is copied instead: every package then carries the same images.
+folder is copied instead: every package then carries the same images. Set to "none", the package gets no firmware:
+CI builds the packages alongside the firmware job and adds it afterwards (scripts/add-firmwares.py).
 """
 import datetime
 import shutil
@@ -26,6 +27,9 @@ out = Path(sys.argv[1]).resolve() / 'firmwares'
 shutil.rmtree(out, ignore_errors=True)
 import os
 prebuilt = os.environ.get('OPENHOUSE_FIRMWARES')
+if prebuilt == 'none':
+    print('No firmware staged (OPENHOUSE_FIRMWARES=none)')
+    sys.exit(0)
 if prebuilt:
     if not (Path(prebuilt) / 'dongle').is_dir():
         sys.exit(f'stage-firmwares: {prebuilt} isn\'t a firmwares folder')

@@ -163,6 +163,7 @@ UsbTransport::UsbTransport(IInputSink* sink, UsbTransportOptions opts)
   if (opts_.steamLighthouseConfigDir.empty()) {
     opts_.steamLighthouseConfigDir = platform::SteamConfigDirectory();
   }
+  if (!opts_.radioImageDir.empty()) SetRadioImageDirectory(opts_.radioImageDir);
 }
 
 UsbTransport::~UsbTransport() { Stop(); }
@@ -665,6 +666,10 @@ std::vector<UsbTransport::Receiver> UsbTransport::Receivers() const {
       r.firmware = st.dongleFirmware; r.radio = st.radio; r.firmwareOld = st.dongleOld; r.radioOld = st.radioOld;
       r.viaRepeaterPerSec = st.viaRepeaterPerSec; r.viaRepeaterPercent = st.viaRepeaterPercent;
       r.lossAlonePercent = st.lossAlonePercent;
+      r.radioIncompatible = st.radioIncompatible;
+      r.update = RadioUpdateStateName(st.update);
+      r.updateProgress = st.updateProgress;
+      r.updateError = st.updateError;
       slots.push_back(r);
     }
   }
@@ -717,11 +722,24 @@ void UsbTransport::ScanDoorman() {
 void UsbTransport::PumpDoorman(double now) {
   std::optional<std::vector<DoormanDongleFound>> found;
   std::vector<std::shared_ptr<DoormanDongle>> dongles;
+  std::map<std::string, double> holds;
   {
     std::lock_guard lock(doormanMutex_);
     found.swap(doormanFound_);
     dongles = doorman_;
+    holds.swap(doormanHoldReq_);
   }
+  for (const auto& [serial, seconds] : holds) {
+    if (seconds <= 0) { doormanHeld_.erase(serial); Log(LogLevel::Info, "Doorman Dongle %s: taken back\n", serial.c_str()); continue; }
+    doormanHeld_[serial] = now + std::min(seconds, 600.0);
+    for (const auto& dongle : dongles)   // also one still being opened: its open handles go too
+      if (dongle->Serial() == serial) dongle->Close();
+    Log(LogLevel::Info, "Doorman Dongle %s: let go of for another program (up to %.0f s)\n", serial.c_str(), std::min(seconds, 600.0));
+  }
+  std::erase_if(doormanHeld_, [&](const auto& h) { return now >= h.second; });
+  const auto held = [&](const std::string& serial) { return doormanHeld_.count(serial) != 0; };
+  for (const auto& dongle : dongles)
+    if (held(dongle->Serial()) && dongle->IsOpen()) dongle->Close();
   if (found) {
     for (const auto& f : *found) {
       auto it = std::find_if(dongles.begin(), dongles.end(), [&](const auto& d) { return d->Serial() == f.serial; });
@@ -729,6 +747,7 @@ void UsbTransport::PumpDoorman(double now) {
         auto dongle = std::make_shared<DoormanDongle>(
             f.serial, sink_, &decoder_, &capture_, &nextEp_, opts_.steamLighthouseConfigDir,
             [this](LogLevel level, const std::string& text) { Log(level, "%s\n", text.c_str()); }, &doormanCarriers_);
+        dongle->SetAutoRadioUpdate(opts_.autoRadioUpdate);
         const auto bySerial = [](const auto& a, const auto& b) { return a->Serial() < b->Serial(); };
         dongles.insert(std::upper_bound(dongles.begin(), dongles.end(), dongle, bySerial), dongle);
         std::lock_guard lock(doormanMutex_);
@@ -736,23 +755,59 @@ void UsbTransport::PumpDoorman(double now) {
         it = std::find(dongles.begin(), dongles.end(), dongle);
       }
       DoormanDongle& dongle = **it;
-      if (!dongle.IsOpen()) dongle.Open(f, now);
+      if (!dongle.IsOpen() && !held(f.serial)) dongle.Open(f, now);
     }
   }
   PlanDoormanHomes(dongles, now);
   // No lock held: a device detaching here calls back into OnDeviceGone through the sink.
-  for (const auto& dongle : dongles) dongle->Pump(now);
+  for (const auto& dongle : dongles)
+    if (!held(dongle->Serial())) dongle->Pump(now);
+}
+
+void UsbTransport::HoldDoormanDongle(const std::string& serial, double seconds) {
+  std::lock_guard lock(doormanMutex_);
+  doormanHoldReq_[serial] = seconds;
+}
+
+void UsbTransport::SetDoormanChannelPolicy(const DoormanChannelPolicy& policy) {
+  std::lock_guard lock(channelPolicyMutex_);
+  if (policy == channelPolicy_) return;
+  channelPolicy_ = policy;
+  channelPolicyDirty_ = true;
 }
 
 void UsbTransport::PlanDoormanHomes(const std::vector<std::shared_ptr<DoormanDongle>>& dongles, double now) {
-  // Only dongles carrying a device share the channels out: one without sends nothing but join
-  // beacons (on the join channel, outside every home), so it keeps all 16 until a device joins it.
+  {
+    std::lock_guard lock(channelPolicyMutex_);
+    if (channelPolicyDirty_) {
+      homePlanner_.SetPolicy(channelPolicy_);
+      channelPolicyDirty_ = false;
+    }
+  }
+  const DoormanChannelPolicy& policy = homePlanner_.Policy();
+  // An idle dongle (no devices connected) sends nothing but join beacons (outside every home),
+  // so it doesn't claim a slice of the multi-dongle split; it still obeys its own user policy so
+  // configured blacklists/whitelists take effect immediately when the first device joins.
+  auto idleHomeFor = [&](const std::string& serial) -> uint16_t {
+    const auto it = policy.dongles.find(serial);
+    if (it != policy.dongles.end()) {
+      if (it->second.mode == DoormanChannelPolicy::Mode::Whitelist && DoormanPopcount(it->second.mask) >= kDoormanMinHomeChannels)
+        return it->second.mask;
+      if (it->second.mode == DoormanChannelPolicy::Mode::Blacklist) {
+        const uint16_t m = uint16_t(0xFFFFu & ~it->second.mask);
+        if (DoormanPopcount(m) >= kDoormanMinHomeChannels) return m;
+      }
+    }
+    const uint16_t g = uint16_t(0xFFFFu & ~policy.globalBlacklist);
+    return DoormanPopcount(g) >= kDoormanMinHomeChannels ? g : uint16_t(0xFFFF);
+  };
   std::vector<DoormanDongle*> open;   // in serial order (doorman_ is kept sorted): the same split every time
   std::vector<std::string> serials;
   for (const auto& d : dongles) {
     if (!d->IsOpen()) continue;
+    if (d->Repeater().role != 1) d->SetHopTuning(policy.tuning);
     if (d->Connected().empty()) {
-      d->SetHome(0xFFFF);
+      d->SetHome(idleHomeFor(d->Serial()));
       d->WatchChannels(false);
       continue;
     }
@@ -760,7 +815,8 @@ void UsbTransport::PlanDoormanHomes(const std::vector<std::shared_ptr<DoormanDon
     serials.push_back(d->Serial());
   }
   for (DoormanDongle* d : open) {
-    d->WatchChannels(open.size() >= 2);
+    // Poll cmd 0x27 for single dongles too so 30 s logs record active masks and per-channel loss.
+    d->WatchChannels(true);
     DoormanDongle::ChannelReport report;
     if (d->TakeChannels(&report)) homePlanner_.Observe(d->Serial(), report.mask, report.loss, now);
   }
@@ -792,6 +848,17 @@ bool UsbTransport::SetReceiverName(const std::string& receiver, const std::strin
     const char c = receiver.back();
     if (c < '0' || c >= '0' + DoormanDongle::kSlots) continue;
     return dongle->SetName(c - '0', name);
+  }
+  return false;
+}
+
+bool UsbTransport::StartRadioUpdate(const std::string& receiver) {
+  for (const auto& dongle : DoormanDongles()) {
+    const std::string& serial = dongle->Serial();
+    if (receiver.size() < serial.size() + 2 || receiver.compare(0, serial.size(), serial) != 0 || receiver[serial.size()] != '/') continue;
+    const std::string n = receiver.substr(serial.size() + 1);
+    if (n.empty() || n.size() > 2 || !std::all_of(n.begin(), n.end(), [](char c) { return c >= '0' && c <= '9'; })) continue;
+    return dongle->StartRadioUpdate(std::stoi(n));
   }
   return false;
 }

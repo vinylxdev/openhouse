@@ -4,7 +4,7 @@
 
 # openhouse
 
-An improved, drop-in replacement for SteamVR's Lighthouse driver with an open source 1.0 basestation firmware (lhbs) to use more than 2 basestations and an open source wireless protocol (Doorman) to use up to 8 lighthouse devices off of a single dongle!
+An improved, drop-in replacement for SteamVR's Lighthouse driver with an open source 1.0 basestation firmware (lhbs) to use more than 2 basestations and an open source wireless protocol (Doorman) to use up to 10 lighthouse devices off of a single dongle!
 
 <a href="https://github.com/YusufOzmen01/openhouse/releases/latest/download/openhouse-windows-x64.zip"><img src="https://img.shields.io/badge/Download-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
 &nbsp;
@@ -20,7 +20,7 @@ openhouse replaces SteamVR's stock lighthouse driver to track all of your lighth
 
 Along with the driver, openhouse contains two extra things
 - **lhbs**, a custom firmware for 1.0 base stations that lets you use **up to 4 of them at the same time** instead of the stock 2. 
-- **Doorman**, a custom wireless protocol to use **up to 8 tracked devices with a single dongle**. Any nRF52840 based dongle or a usb connected microcontroller board can be made to work with it, though only limited amount of dongles are tested (Check the compatibility list below)
+- **Doorman**, a custom wireless protocol to use **up to 10 tracked devices with a single dongle**. Any nRF52840 or nRF52833 based dongle or a usb connected microcontroller board can be made to work with it, though only limited amount of dongles are tested (Check the compatibility list below). A spare dongle can also be used as a **repeater** to cover the spots your main dongle can't reach
 
 <div align="center">
 <img src="images/overlay-overview.png" width="800">
@@ -43,29 +43,33 @@ In any way, thanks to every contributor and user, along with people that did wor
 ---
 
 ## Contents
-- [Compatibility](#compatibility)
-  - [Devices](#devices)
-  - [Base stations](#base-stations)
-  - [Doorman](#doorman)
-- [Comparison with SteamVR's driver](#comparison-with-steamvrs-driver)
-- [Installing the driver](#installing-the-driver)
-  - [Monado / WiVRn](#monado--wivrn)
-  - [Updating](#updating)
-  - [When a SteamVR update replaces openhouse](#when-a-steamvr-update-replaces-openhouse)
-- [Flashing firmware](#flashing-firmware)
-  - [1.0 base stations (lhbs)](#10-base-stations-lhbs)
-  - [Doorman dongles](#doorman-dongles)
-  - [Doorman radio firmware for trackers and controllers](#doorman-radio-firmware-for-trackers-and-controllers)
-- [Using openhouse](#using-openhouse)
-  - [openhouse-overlay](#openhouse-overlay)
-  - [Settings and files](#settings-and-files)
-- [Reporting a bug](#reporting-a-bug)
-- [More documentation](#more-documentation)
-- [Credits](#credits)
-- [Code signing policy](#code-signing-policy)
-- [Privacy](#privacy)
-- [License](#license)
-- [Disclaimer](#disclaimer)
+- [openhouse](#openhouse)
+    - [AI Disclaimer](#ai-disclaimer)
+  - [Contents](#contents)
+  - [Compatibility](#compatibility)
+    - [Devices](#devices)
+    - [Base stations](#base-stations)
+    - [Doorman](#doorman)
+  - [Comparison with SteamVR's driver](#comparison-with-steamvrs-driver)
+  - [Installing the driver](#installing-the-driver)
+    - [Monado / WiVRn](#monado--wivrn)
+    - [NixOS](#nixos)
+    - [Updating](#updating)
+    - [When a SteamVR update replaces openhouse](#when-a-steamvr-update-replaces-openhouse)
+  - [Flashing firmware](#flashing-firmware)
+    - [1.0 base stations (lhbs)](#10-base-stations-lhbs)
+    - [Doorman dongles](#doorman-dongles)
+    - [Doorman radio firmware for trackers and controllers](#doorman-radio-firmware-for-trackers-and-controllers)
+  - [Using openhouse](#using-openhouse)
+    - [openhouse-overlay](#openhouse-overlay)
+    - [Settings and files](#settings-and-files)
+  - [Reporting a bug](#reporting-a-bug)
+  - [More documentation](#more-documentation)
+  - [Credits](#credits)
+  - [Code signing policy](#code-signing-policy)
+  - [Privacy](#privacy)
+  - [License](#license)
+  - [Disclaimer](#disclaimer)
 
 ## Compatibility
 ### Devices
@@ -76,6 +80,8 @@ In any way, thanks to every contributor and user, along with people that did wor
 | Valve Index Controllers (Knuckles) and Vive Controllers (2016 and Pro) | Supported |
 | HTC Vive 1.0/2.0/3.0 Trackers | Supported |
 | Tundra Trackers | Supported |
+| Shiftall FlipVR Controllers | Supported |
+| EOZ Gloves | Supported |
 
 ### Base stations
 
@@ -87,7 +93,10 @@ In any way, thanks to every contributor and user, along with people that did wor
 
 ### Doorman
 
-Doorman is a wireless protocol that replaces the watchman protocol with improved interference handling and **support for connecting 8 tracked devices to a single dongle**
+Doorman is a wireless protocol that replaces the watchman protocol with improved interference handling and **support for connecting 10 tracked devices to a single dongle**. Spare dongles become **repeaters** by themselves to help your main dongle
+
+> [!IMPORTANT]
+> **To use Doorman, you need to flash BOTH your dongle AND every tracker and controller you want to use with it.** A Doorman dongle can't talk to devices that still run Valve/HTC's firmware, and devices with Doorman firmware can't talk to Watchman dongles. Flashing only the dongle will not work! See [Doorman dongles](#doorman-dongles) and [Doorman radio firmware for trackers and controllers](#doorman-radio-firmware-for-trackers-and-controllers)
 
 To read more about doorman, head to [docs/doorman.md](docs/doorman.md)!
 
@@ -100,12 +109,17 @@ To read more about doorman, head to [docs/doorman.md](docs/doorman.md)!
 | Nordic nRF52840 Dongle (PCA10059) | Nordic bootloader, flashed over USB by the installer |
 | Pro Micro nRF52840 (and its clones) | Adafruit UF2 bootloader. Soldering an antenna to the board is highly recommended |
 | Kuroshin | Needs to be opened once to put it into DFU mode. Only the version with the anime character on the board is tested |
+| Generic nRF52840/nRF52833 dongles | With the Adafruit UF2 or Nordic DFU bootloader. Found under **Other Dongles** in the installer. Not every dongle is tested |
+| SlimeVR nRF52840/nRF52833 based dongles | SlimeVR receivers (Butterfly, FoxDongle, NekoNya, Dawn Tracker Receiver, SK Cheesecake, AeroRX, Estenova, Styria, etee and others). The installer finds them by itself and puts them into DFU mode |
+| Valve Index | One of the Index's two radios is used as a Doorman dongle, so you don't need a separate dongle. **Only for the Valve Index** |
 
 | Device radio | Doorman firmware |
 |---|---|
 | Valve Index Controllers (including EV2) | Supported |
 | HTC Vive 1.0/2.0/3.0 Tracker, Tundra Tracker | Supported |
 | Vive Wands 2016/Pro | Supported |
+| Shiftall FlipVR Controllers | Supported |
+| EOZ Gloves | Supported |
 
 > [!NOTE]
 > Headsets do not need to be flashed, only devices and dongles are flashed with the doorman firmware!
@@ -121,8 +135,9 @@ To read more about doorman, head to [docs/doorman.md](docs/doorman.md)!
 | Jitter and stutters | Tracking corrections cause jitter and sudden movements | Output is predicted and smoothed, late wireless light is used instead of dropped, and still devices are held still |
 | Lighthouse 1.0 base stations | Up to 2 | Up to 4 with the lhbs firmware (included) |
 | Lighthouse 2.0 base stations | Up to 4 used actively | Still 4 actively used, but the switch when one base station isn't visible is immediate |
+| Base station power | SteamVR turns them on and off through the headset | openhouse turns them on and off over your PC's Bluetooth, and can change 2.0 channels too |
 | Mixed 1.0 and 2.0 base stations | Not supported. A room has to be all 1.0 or all 2.0 | Experimental: both kinds in one room (see [Base stations](docs/basestations.md#mixed-10-and-20-base-stations-experimental)) |
-| Wireless | Watchman has a lot of interference issues and only supports one device per dongle | A more interference resistant dongle protocol (doorman) that lets you use 8 devices per dongle |
+| Wireless | Watchman has a lot of interference issues and only supports one device per dongle | A more interference resistant dongle protocol (doorman) that lets you use 10 devices per dongle, with repeaters for the spots it can't reach |
 
 ## Installing the driver
 
@@ -142,14 +157,26 @@ You can uninstall openhouse by clicking **Uninstall Driver** on the same install
 
 To see which version you have, open `openhouse-overlay` (About) or look for `openhouse` in SteamVR's `vrserver.txt`.
 
+The installer also adds the apps (openhouse-overlay and the dongle manager) to your Start menu on Windows and your app menu on Linux.
+
 ### Monado / WiVRn
 Install openhouse into SteamVR's folder like above, then start Monado with its `steamvr_lh` driver (`STEAMVR_LH_ENABLE=1`). Monado only takes devices at startup, so turn them on before starting it (or see `preinit` in [Configuration](docs/configuration.md)).
 
+### NixOS
+Use the flake in this repository instead:
+
+```nix
+imports = [ openhouse.nixosModules.default ];
+programs.openhouse.enable = true;
+```
+
+Then run `openhouse-installer` to install the driver into SteamVR like above.
+
 ### Updating
-When a new version of openhouse is out, you'll get a warning on your desktop and a popup on the overlay when SteamVR starts, and the overlay keeps an "available" note at its top left. Click **Update**, it opens the changelog and installs the new version for you. SteamVR is closed while it installs (it tells you what will be closed first), so start it again once the installer says it's done.
+When a new version of openhouse is out, you'll get a warning on your desktop and a popup on the overlay when SteamVR starts, and the overlay keeps an "available" note at its top left. Clicking on **Update** opens the changelog and installs the new version for you automatically. SteamVR is closed while it installs (it tells you what will be closed first), so start it again once the installer says it's done.
 
 ### When a SteamVR update replaces openhouse
-SteamVR updates (and verifying SteamVR's files on Steam) put SteamVR's own lighthouse driver back over openhouse's. The next time SteamVR starts, you'll get a warning on your desktop, a notification in VR and a red bar on top of the overlay:
+SteamVR updates (and verifying SteamVR's files on Steam) put SteamVR's own lighthouse driver back over openhouse's. The next time SteamVR starts, you'll get a warning on your desktop, a notification in VR and a red bar on top of the overlay
 
 <div align="center">
 <img src="images/overlay-broken.png" alt="The overlay after a SteamVR update replaced openhouse" width="720">
@@ -161,7 +188,7 @@ SteamVR updates (and verifying SteamVR's files on Steam) put SteamVR's own light
 
 Both Fix and Uninstall close SteamVR first and show what will be closed. The installer shows **Repair Driver** on its main page in this case too, and **Uninstall Driver** cleans up what's left of openhouse.
 
-Under Monado/WiVRn you only get the desktop warning, and only with the installer's **Update check for Monado / WiVRn** option (needs systemd).
+Under Monado/WiVRn you only get the desktop warning, and only with one of the installer's update check options: **Update check with Envision** (an Envision plugin) or **Update check with systemd**.
 
 ## Flashing firmware
 
@@ -178,7 +205,9 @@ Under Monado/WiVRn you only get the desktop warning, and only with the installer
 
 lhbs is a custom open source firmware for HTC 1.0 basestations. It implements the base functionality such as using A/b/c channels and **using more than 2 basestations together with the multi-station mode**
 
-1. In the installer, go to **Install or Update Firmware > 1.0 Base Stations** and confirm that it's a 1.0 base station.
+In the installer, go to **Install or Update Firmware > 1.0 Base Stations**:
+
+1. Confirm that it's a 1.0 base station.
 2. Unplug the base station's power cable.
 3. Hold the button on the back, plug the micro USB cable into your PC, then plug the power cable in and let go of the button.
 4. The installer finds it and writes the firmware.
@@ -190,19 +219,24 @@ After flashing, set the channels. One base station on `1` (the master) and the o
 
 ### Doorman dongles
 
+> [!IMPORTANT]
+> **You need to flash both your devices and your dongles!** First, flash your dongle and then flash your devices ([below](#doorman-radio-firmware-for-trackers-and-controllers)). Your devices won't connect to the Doorman dongle until both are flashed with Doorman firmware!
+
 1. In the installer, go to **Install or Update Firmware > Doorman > Dongle** and pick your dongle.
 2. Plug it in. If it doesn't show up by itself, put it into update mode the way the installer shows for that dongle:
-   - **Holyiot-21017:** bring a magnet (they come with one) close to the dongle's LED window while it is plugged in
+   - **Holyiot-21017:** bring a magnet (they come with one) close to the dongle's USB port while it is plugged in
    - **PCA10059:** press the RESET button
    - **Pro Micro:** short the RST and GND pins twice quickly
    - **Kuroshin:** open it by inserting something thin between the usb and the outer shell and briefly short pads 1 and 5 (the installer shows where they are)
+   - **Other Dongles:** pick yours from the list. SlimeVR receivers are found by themselves and put into DFU mode for you
+   - **Valve Index:** plug the headset in and close SteamVR. One of its two radios gets flashed with Doorman firmware while the other one is kept original to make sure the microphone keeps working
 3. The installer flashes it and checks that it works
 
 <div align="center">
 <img src="images/installer-dongle-boards.png" alt="Choosing the dongle to flash" width="640">
 </div>
 
-You only have to do this once. After that, dongles update themselves over USB. When a new release has newer dongle firmware, **Update Dongles** on the installer's main page will allow you to update both the dongles and devices! See [Updating](docs/doorman.md#updating) for more detail
+You only have to do this once. After that, dongles update themselves over USB. When a new release has newer dongle firmware, **Update Dongles** on the installer's main page opens `openhouse-updater`, which updates the dongles, their devices and their repeaters! See [Updating](docs/doorman.md#updating) for more detail
 
 ### Doorman radio firmware for trackers and controllers
 
@@ -210,7 +244,7 @@ You only have to do this once. After that, dongles update themselves over USB. W
 2. Pick **Wired** and plug your devices in with a USB cable.
 3. Select the devices and flash them.
 
-Once a device runs Doorman firmware and is paired to a Doorman dongle, later updates can be done wirelessly (**Wireless** on the same page, or **Update Dongles** on the main page, which updates the devices together with their dongle).
+Once a device runs Doorman firmware and is paired to a Doorman dongle, later updates are done wirelessly. openhouse tells you when a device needs one and `openhouse-updater` does it (see [Updating](docs/doorman.md#updating)).
 
 If a device is not recognized, it will warn you. If you see that, I recommend opening an issue here and then let me know of the device type you have along with the version output through the lighthouse_console. 
 
@@ -229,7 +263,9 @@ After installing, start SteamVR (or Monado). On the first launch, openhouse will
 <img src="images/overlay-room-map.png" alt="The room map in openhouse-overlay" width="720">
 </div>
 
-It shows your devices (tracking state, battery, which base stations see them), your base stations (placed, learning, locked), your watchman and Doorman dongles and a 3D map of the room. You can change the smoothing and the other settings, power devices off, record a session for a bug report and reset the room. Every page is explained in [docs/overlay.md](docs/overlay.md).
+It shows your devices (tracking state, battery, which base stations see them), your base stations (placed, learning, locked), your watchman and Doorman dongles with their repeaters and a 3D map of the room. You can change the smoothing and the other settings, power devices off, turn your base stations on and off, record a session for a bug report and reset the room. Every page is explained in [docs/overlay.md](docs/overlay.md).
+
+The apps can be used in English, Turkish, Japanese, Simplified Chinese, Russian and Korean. They pick your system's language by themselves, and you can change it from the language box at the bottom right (top right on the installer). Picking a language in one app changes it on the others too. To help translate openhouse, see [resources/locales](resources/locales/README.md)
 
 ### Settings and files
 Your settings, the learned room and the rest are in `~/.config/lh/` on Linux and `%APPDATA%\lh\` on Windows. Most of the settings can be changed from the overlay. For the files themselves, device roles, disabling devices and the environment variables, see [docs/configuration.md](docs/configuration.md).
@@ -248,9 +284,9 @@ Either way, a zip is saved into `Documents/openhouse reports` with the recording
 
 | Document | What's in it |
 |---|---|
-| [Doorman](docs/doorman.md) | The protocol and dongles in detail, pairing, flashing and restoring |
+| [Doorman](docs/doorman.md) | The protocol and dongles in detail, pairing, repeaters, flashing, updating and restoring |
 | [openhouse-overlay](docs/overlay.md) | Explanation of every part of the overlay |
-| [Base stations](docs/basestations.md) | Details about the lhbs firmware such as setting it up, using 1.0 and 2.0 lighthouses together and so on |
+| [Base stations](docs/basestations.md) | Turning base stations on and off over Bluetooth, the lhbs firmware, using 1.0 and 2.0 lighthouses together and so on |
 | [Configuration](docs/configuration.md) | Settings files, `settings.json`, device roles, environment variables |
 | [Development](docs/development.md) | The main library, the tools, recordings and building openhouse |
 

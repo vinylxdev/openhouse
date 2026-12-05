@@ -17,6 +17,7 @@ Settings are in `~/.config/lh/` on Linux and `%APPDATA%\lh\` on Windows.
 | `roommap.json` | Delete it to learn the room from scratch. You can delete it while openhouse is running too, it notices and starts learning again right away (same as **Reset room** in openhouse-overlay) |
 | `hostframe.json` | Where your play area is anchored. Delete it to re-anchor |
 | `settings.json` | openhouse's settings, see below |
+| `language.txt` | The language the apps use (`en`, `tr`, `ja`, `zh-Hans`, `ru`, `ko`). Delete it to go back to your system's language |
 | `preinit/` | Optional device configs, see [preinit](#devices-at-startup-preinit) |
 
 If you used the openhouse page in SteamVR's settings in an older version, your settings there are moved into `settings.json` the first time the new version starts.
@@ -34,6 +35,8 @@ openhouse-overlay's Settings page changes it for you, but you can also edit it b
   "rotationSmoothingMs": 60,
   "predictWithAcceleration": true,
   "useSteamVRRooms": true,
+  "showRepeatersInSteamVR": true,
+  "baseStations": { "manage": true, "autoPower": true, "sleep": "standby" },
   "mixedLight": { "enabled": true, "controllers": true, "trackers": true, "scout": true, "rotorReference": true, "preferLh2": false }
 }
 ```
@@ -47,6 +50,8 @@ openhouse-overlay's Settings page changes it for you, but you can also edit it b
 | `positionSmoothingMs`, `rotationSmoothingMs` | How long a tracking correction takes to show up, 60 ms by default. Lower means less delay, but small corrections can show up as tiny jumps. 0 turns it off |
 | `predictWithAcceleration` | Helps SteamVR predict where your controllers will be during fast motion. On by default |
 | `useSteamVRRooms` | See [below](#use-steamvrs-rooms). On by default |
+| `showRepeatersInSteamVR` | Lists Doorman repeaters in SteamVR's device list, for their status. On by default. Restart SteamVR after changing it |
+| `baseStations` | Turning base stations on and off over Bluetooth: `manage` turns it on, `autoPower` turns them on and off with SteamVR/Monado, `sleep` is `standby` or `off` for 2.0 base stations. See [Base stations](basestations.md#turning-base-stations-on-and-off) |
 | `mixedLight` | Mixed 1.0 and 2.0 base stations, off by default. `"mixedLight": true` is enough to turn it on. See [Base stations](basestations.md#mixed-10-and-20-base-stations-experimental) |
 
 ## Use SteamVR's rooms

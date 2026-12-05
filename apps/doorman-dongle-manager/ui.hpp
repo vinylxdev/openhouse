@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "dongle.hpp"
+#include "lh/session.hpp"
 #include "telemetry_client.hpp"
 
 namespace openhouse::dongle {
@@ -41,6 +42,8 @@ class Ui {
   void SlotCard(const DongleState& d, int slot, float width);
   void Radio(const DongleState& d);
   void Channels(const DongleState& d);
+  void ApplyChannelPolicy(const std::string& note);
+  uint16_t AllowedMaskFor(const std::string& serial) const;
   void Timing(const DongleState& d);
   void Loadout(const DongleState& d, bool oldFw);
   void LiveCycle(const DongleState& d);
@@ -91,7 +94,6 @@ class Ui {
   // Repeater page
   std::string repeaterMain_;      // the main picked for "link this dongle as a repeater of"
   std::map<std::string, std::pair<uint8_t, double>> maskPending_;   // per main: switch mask set, until
-  uint32_t infoOpen_ = 0;         // info blocks open (bits)
   bool placementOpen_ = false;
   double placeDoneAt_ = 0;        // set-up step 3 done (the repeater left USB and answers): when
   std::string linkFrom_, linkTo_, returnFor_;
@@ -122,6 +124,10 @@ class Ui {
   std::mutex updateMutex_;
   std::string updateStatus_;
   bool updateError_ = false;
+  // Channels page: user channel blacklist / whitelist and firmware hop tuning (openhouse settings.json)
+  lh::DoormanChannelPolicy channelPolicy_;
+  DiagMode diagMode_ = DiagMode::Hybrid;
+  bool diagSortWorst_ = true;
   void StartUpdate(std::shared_ptr<Dongle> d, const std::string& file, bool nordicDfu);
   void StartBankUpdate(std::shared_ptr<Dongle> d, const std::filesystem::path& dir, const lh::doorman_boards::Board& board,
                        const std::string& entry);

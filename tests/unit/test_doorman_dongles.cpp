@@ -23,6 +23,8 @@
 #include <hidapi/hidapi.h>
 
 #include "usb_transport.hpp"
+#include "doorman_dongle.hpp"
+#include "../../doorman/common/doorman_versions.h"
 
 namespace fake {
 struct Interface {
@@ -263,6 +265,8 @@ std::string Serial(uint32_t id) {
 struct Sink : lh::InputSinkBase {
   lh::usb::UsbTransport* transport = nullptr;
   std::vector<std::string> attached, detached, logs;
+  int imuSamples = 0;
+  void OnImu(const lh::DeviceId&, const lh::ImuSample&) override { ++imuSamples; }
   void OnDeviceAttached(const lh::DeviceId& id, const std::string&) override { attached.push_back(id); }
   // SessionImpl forwards detach notifications to the transport.
   void OnDeviceDetached(const lh::DeviceId& id) override {
@@ -270,6 +274,11 @@ struct Sink : lh::InputSinkBase {
     if (transport) transport->OnDeviceGone(id);
   }
   mutable std::mutex logMutex;   // the transport's threads log too
+  std::vector<std::pair<lh::DeviceId, lh::InputReport>> inputs;
+  void OnInput(const lh::DeviceId& id, const lh::InputReport& r) override {
+    std::lock_guard lock(logMutex);
+    inputs.emplace_back(id, r);
+  }
   void OnTransportLog(lh::LogLevel, const std::string& text) override {
     std::lock_guard lock(logMutex);
     logs.push_back(text);
@@ -565,6 +574,34 @@ TEST_F(Doorman, ADongleOpensOnceEveryInterfaceIsListedAndEachSlotStreamsOnItsOwn
   EXPECT_EQ(sink.Count(Serial(kA2) + ": connected on Doorman Dongle OHDG-TESTA slot 6"), 1u);
 }
 
+// A main firmware whose radio answered 'u' 3 (an EOZ glove) sends its mapped input as
+// 't' 2 [record], read like a wired 0x0900; 't' 0 / 1 are its 'Q' / 'n', and 't' [kind] alone sets the mode.
+TEST_F(Doorman, MappedInputFromTFramesIsInput) {
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  std::vector<uint8_t> record(25);
+  for (int i = 0; i < 25; ++i) record[size_t(i)] = uint8_t(0x30 + i);
+  std::vector<uint8_t> mapped = {'t', 2};
+  mapped.insert(mapped.end(), record.begin(), record.end());
+  std::vector<uint8_t> asQ(18, 0);
+  asQ[0] = 't';
+  asQ[1] = 0;
+  asQ[2] = 0x01;                               // wired buttons bit 0: trigger
+  Queue("A1", Stream(1, {'t', 2}));
+  Queue("A1", Stream(1, mapped));
+  Queue("A1", Stream(1, asQ));
+  Step();
+  std::lock_guard lock(sink.logMutex);
+  ASSERT_EQ(sink.inputs.size(), 2u);
+  EXPECT_EQ(sink.inputs[0].first, Serial(kA1));
+  EXPECT_EQ(sink.inputs[0].second.format, lh::InputFormat::Raw);
+  EXPECT_EQ(sink.inputs[0].second.raw, record);
+  EXPECT_NE(sink.inputs[1].second.format, lh::InputFormat::Raw);
+  EXPECT_TRUE(sink.inputs[1].second.hasButtons);
+  EXPECT_EQ(sink.inputs[1].second.buttons & 0x01, 0x01);
+}
+
 TEST_F(Doorman, EmptySerialDongleWorksAlone) {
   Plug("E", L"");
   Step();
@@ -616,20 +653,17 @@ struct PlannerRun {
 };
 std::array<uint8_t, 16> Flat(uint8_t pct) { std::array<uint8_t, 16> a; a.fill(pct); return a; }
 
-TEST(DoormanHomesPlan, ADongleShortOfGoodChannelsTakesASpareAndGivesBackItsWorst) {
+TEST(DoormanHomesPlan, ADongleShortOfGoodChannelsTakesTheChannelAtTheBorder) {
   PlannerRun r;
   ASSERT_EQ(r.homes, (std::vector<uint16_t>{0x00FF, 0xFF00}));
   // Wi-Fi on A's lower channels: A switched off 0-4 and has 3 good ones left; B is clean.
   r.Run(60, {Flat(3), Flat(3)}, {0x001F, 0});
   ASSERT_FALSE(r.changes.empty());
-  EXPECT_EQ(__builtin_popcount(r.homes[0]), 8);   // homes keep their size
-  EXPECT_EQ(__builtin_popcount(r.homes[1]), 8);
-  EXPECT_EQ(r.homes[0] & r.homes[1], 0);           // and never share a channel
-  EXPECT_NE(r.homes[0] & 0xFF00, 0);               // A has one of B's
-  EXPECT_NE(r.homes[1] & 0x001F, 0);               // B took one A had switched off
+  // A takes B's channel next to its own (8): the homes stay two blocks
+  EXPECT_EQ(r.homes, (std::vector<uint16_t>{0x01FF, 0xFE00}));
   EXPECT_EQ(r.changes.size(), 1u);                 // with 4 good channels again, A is fine
   const auto settled = r.homes;
-  r.Run(120, {Flat(3), Flat(3)}, {uint16_t(r.homes[0] & 0x001F), 0});   // what it gave back is B's now
+  r.Run(120, {Flat(3), Flat(3)}, {0x001F, 0});
   EXPECT_EQ(r.changes.size(), 1u);
   EXPECT_EQ(r.homes, settled);
 }
@@ -721,6 +755,204 @@ TEST_F(Doorman, ADongleTooOldForItsShareKeepsAllChannelsAndIsReported) {
   EXPECT_EQ(LastHome("B0"), 0xFFFF);
   EXPECT_EQ(LastHome("C0"), 0xFC00);
   EXPECT_EQ(sink.CountContaining("Doorman Dongle OHDG-TESTB: its firmware can't take its share"), 1u);
+}
+
+TEST(DoormanHomesPlan, GlobalBlacklistAppliesToSingleAndMultiDongles) {
+  lh::usb::DoormanHomePlanner planner;
+  lh::DoormanChannelPolicy policy;
+  policy.globalBlacklist = 0x000F;  // block lowest 4 hop channels (2404..2419 MHz, Wi-Fi ch 1)
+  planner.SetPolicy(policy);
+
+  // Single dongle gets all 12 clean channels (no blacklisted bits).
+  const auto one = planner.Homes({"A"}, 0);
+  ASSERT_EQ(one.size(), 1u);
+  EXPECT_EQ(one[0], 0xFFF0);
+
+  // Two dongles split the 12 clean channels 6 + 6, disjoint, no blacklisted bits.
+  const auto two = planner.Homes({"A", "B"}, 1);
+  ASSERT_EQ(two.size(), 2u);
+  EXPECT_EQ(two[0] & 0x000F, 0);
+  EXPECT_EQ(two[1] & 0x000F, 0);
+  EXPECT_EQ(two[0] & two[1], 0);
+  EXPECT_EQ(lh::usb::DoormanPopcount(two[0]), 6);
+  EXPECT_EQ(lh::usb::DoormanPopcount(two[1]), 6);
+  EXPECT_EQ(two[0] | two[1], 0xFFF0);
+
+  // Three dongles with only 12 clean channels (< 15) still stay strictly outside the blacklist.
+  const auto three = planner.Homes({"A", "B", "C"}, 2);
+  ASSERT_EQ(three.size(), 3u);
+  for (uint16_t h : three) {
+    EXPECT_EQ(h & 0x000F, 0);
+    EXPECT_GE(lh::usb::DoormanPopcount(h), 5);
+  }
+}
+
+TEST(DoormanHomesPlan, PerDongleWhitelistPinsAndLeavesRemainingForAuto) {
+  lh::usb::DoormanHomePlanner planner;
+  lh::DoormanChannelPolicy policy;
+  policy.dongles["A"] = {lh::DoormanChannelPolicy::Mode::Whitelist, 0xFC00};  // 6 upper channels
+  planner.SetPolicy(policy);
+
+  const auto homes = planner.Homes({"A", "B"}, 0);
+  ASSERT_EQ(homes.size(), 2u);
+  EXPECT_EQ(homes[0], 0xFC00);
+  EXPECT_EQ(homes[1], 0x03FF);  // remaining 10 channels, disjoint from A
+
+  // Even if A reports bad channels, a whitelisted dongle is pinned and never rebalanced.
+  for (double t = 10; t < 80; t += 2) {
+    planner.Observe("A", uint16_t(0xFC00 & ~0x7000), Flat(3), t);
+    planner.Observe("B", 0x03FF, Flat(3), t);
+    const auto h = planner.Homes({"A", "B"}, t);
+    EXPECT_EQ(h[0], 0xFC00);
+    EXPECT_EQ(h[1], 0x03FF);
+  }
+}
+
+TEST(DoormanHomesPlan, RebalanceNeverIntroducesBlacklistedChannels) {
+  lh::usb::DoormanHomePlanner planner;
+  lh::DoormanChannelPolicy policy;
+  policy.globalBlacklist = 0x000F;  // 2404..2419 MHz blocked
+  planner.SetPolicy(policy);
+
+  auto homes = planner.Homes({"A", "B"}, 0);  // 6 + 6 across 0xFFF0
+  ASSERT_EQ(homes, (std::vector<uint16_t>{0x03F0, 0xFC00}));
+  // A loses 3 of its 6 channels -> 3 good (< 4); B has 6 good (> 4).
+  for (double t = 10; t < 70; t += 2) {
+    planner.Observe("A", uint16_t(homes[0] & ~0x0070), Flat(3), t);
+    planner.Observe("B", homes[1], Flat(3), t);
+    homes = planner.Homes({"A", "B"}, t);
+  }
+  EXPECT_EQ(homes[0] & 0x000F, 0);
+  EXPECT_EQ(homes[1] & 0x000F, 0);
+  EXPECT_EQ(homes[0] & homes[1], 0);
+  EXPECT_EQ(homes[0], 0x07F0);  // A took B's channel at the border
+  EXPECT_EQ(homes[1], 0xF800);
+}
+
+// Two dongles side by side deafen each other on neighbouring channels: swaps move the border between their
+// homes, never interleave them (the report: 00FF/FF00 became 21DD/DE22 and loss rose to 30-40%).
+TEST(DoormanHomesPlan, SwapsKeepHomesApart) {
+  lh::usb::DoormanHomePlanner planner;
+  auto homes = planner.Homes({"A", "B"}, 0);
+  ASSERT_EQ(homes, (std::vector<uint16_t>{0x00FF, 0xFF00}));
+  // A loses channels in the middle of its block, B has all good: A takes some of B's
+  for (double t = 10; t < 400; t += 2) {
+    planner.Observe("A", uint16_t(homes[0] & ~0x007C), Flat(3), t);
+    planner.Observe("B", homes[1], Flat(3), t);
+    homes = planner.Homes({"A", "B"}, t);
+  }
+  EXPECT_EQ(homes[0] & homes[1], 0);
+  int neighbours = 0;
+  for (int k = 0; k + 1 < 16; ++k)
+    neighbours += (((homes[0] >> k) & 1) && ((homes[1] >> (k + 1)) & 1)) + (((homes[1] >> k) & 1) && ((homes[0] >> (k + 1)) & 1));
+  EXPECT_LE(neighbours, 1) << std::hex << homes[0] << " " << homes[1];
+  EXPECT_NE(homes[0] & 0xFF00, 0);  // A did get some of B's channels
+}
+
+TEST(DoormanHomesPlan, InvalidPolicyBelowFiveChannelsFallsBackSafely) {
+  lh::usb::DoormanHomePlanner planner;
+  lh::DoormanChannelPolicy policy;
+  policy.globalBlacklist = 0xFFF0;  // leaves only 4 channels (< 5)
+  planner.SetPolicy(policy);
+  const auto h1 = planner.Homes({"A"}, 0);
+  EXPECT_EQ(h1, (std::vector<uint16_t>{0xFFFF}));
+  EXPECT_FALSE(planner.Change().empty());
+
+  lh::DoormanChannelPolicy wl;
+  wl.dongles["A"] = {lh::DoormanChannelPolicy::Mode::Whitelist, 0x0007};  // only 3 channels
+  planner.SetPolicy(wl);
+  const auto h2 = planner.Homes({"A"}, 1);
+  EXPECT_EQ(h2, (std::vector<uint16_t>{0xFFFF}));
+}
+
+TEST(DoormanHomesPlan, HopTuningLockManualFreezesRebalanceAndTuningOnlyKeepsHome) {
+  lh::usb::DoormanHomePlanner planner;
+  auto homes = planner.Homes({"A", "B"}, 0);
+  ASSERT_EQ(homes, (std::vector<uint16_t>{0x00FF, 0xFF00}));
+
+  // Enabling lockManual does not reset homes and prevents multi-dongle rebalancing.
+  lh::DoormanChannelPolicy locked;
+  locked.tuning.lockManual = true;
+  planner.SetPolicy(locked);
+  EXPECT_EQ(planner.Homes({"A", "B"}, 1), homes);
+  EXPECT_TRUE(planner.Change().empty());
+  for (double t = 10; t < 70; t += 2) {
+    planner.Observe("A", uint16_t(0x00FF & ~0x001F), Flat(3), t);  // only 3 good channels left
+    planner.Observe("B", 0xFF00, Flat(3), t);
+    EXPECT_EQ(planner.Homes({"A", "B"}, t), homes);
+    EXPECT_TRUE(planner.Change().empty());
+  }
+}
+
+std::vector<uint8_t> LastTuning(const std::string& path) {
+  std::lock_guard lock(fake::m);
+  std::vector<uint8_t> out;
+  for (const auto& h : fake::handles)
+    if (h->path == path)
+      for (const auto& w : h->written)
+        if (w.size() > 6 && w[1] == 0x30) out.assign(w.begin() + 3, w.begin() + 7);
+  return out;
+}
+
+TEST_F(Doorman, HopTuningSentOnFw0034AndWarnsOnceOnOlderFw) {
+  Plug("A", L"TESTA");
+  Plug("B", L"TESTB");
+  Step();
+  Queue("A0", Info(0x0034));
+  Queue("B0", Info(0x0032));
+  Step();
+  Step();
+  EXPECT_EQ(Sent("A0", 0x30), 1u);
+  EXPECT_EQ(LastTuning("A0"), (std::vector<uint8_t>{8, 0xFF, 20, 0x80}));
+  EXPECT_EQ(Sent("B0", 0x30), 0u);
+  EXPECT_EQ(sink.CountContaining("firmware 0x0034+"), 0u);
+
+  const size_t homeBefore = Sent("A0", 0x36);
+  lh::DoormanChannelPolicy policy;
+  policy.tuning.badPct = 5;
+  policy.tuning.minOn = 6;
+  policy.tuning.everywherePct = 25;
+  policy.tuning.lowerQuartile = true;
+  policy.tuning.lockManual = true;
+  transport->SetDoormanChannelPolicy(policy);
+  Step();
+  EXPECT_EQ(Sent("A0", 0x30), 2u);
+  EXPECT_EQ(LastTuning("A0"), (std::vector<uint8_t>{5, 6, 25, 0x83}));
+  EXPECT_EQ(Sent("A0", 0x36), homeBefore) << "tuning-only update must not reset home channels";
+  EXPECT_EQ(Sent("B0", 0x30), 0u);
+  EXPECT_EQ(sink.CountContaining("firmware 0x0034+"), 1u);
+
+  // Another tuning change updates A again without repeating the old-firmware warning for B.
+  policy.tuning.badPct = 4;
+  transport->SetDoormanChannelPolicy(policy);
+  Step();
+  EXPECT_EQ(Sent("A0", 0x30), 3u);
+  EXPECT_EQ(LastTuning("A0"), (std::vector<uint8_t>{4, 6, 25, 0x83}));
+  EXPECT_EQ(sink.CountContaining("firmware 0x0034+"), 1u);
+}
+
+TEST_F(Doorman, ChannelPolicyAppliesLiveAndSingleDonglePollsChannels) {
+  Plug("A", L"TESTA");
+  Step();
+  Queue("A0", Info(0x0032));
+  Step();
+  Connect("A", 0, kA1, 0b1);
+  Step();
+  EXPECT_EQ(LastHome("A0"), 0xFFFF);
+  EXPECT_GE(Sent("A0", 0x27), 1u);  // single dongle now polls cmd 0x27 for channel diagnostics
+
+  // Apply a blacklist live: cmd 0x36 is sent immediately on the next reader pass.
+  lh::DoormanChannelPolicy policy;
+  policy.globalBlacklist = 0x000F;
+  transport->SetDoormanChannelPolicy(policy);
+  Step();
+  EXPECT_EQ(LastHome("A0"), 0xFFF0);
+
+  // Switch to a per-dongle whitelist live.
+  policy.dongles["OHDG-TESTA"] = {lh::DoormanChannelPolicy::Mode::Whitelist, 0xFC00};
+  transport->SetDoormanChannelPolicy(policy);
+  Step();
+  EXPECT_EQ(LastHome("A0"), 0xFC00);
 }
 
 TEST_F(Doorman, UnplugOneOfTwoKeepsTheOtherAndReplugReopensIt) {
@@ -1416,6 +1648,10 @@ struct RepeaterFirmware {
   double* t = nullptr;
   double t0 = 0;
   bool slot8 = false;           // a device in slot 8 (0x29 from 6)
+  int mask = 1;                 // main: the repeaters in use
+  bool relaying = false;
+  uint32_t autoBase = 0, autoId = 0;   // main: repeater 0 joined on its own (net base, device id), 0 none
+  int firmware = 0;             // answers 0x01 with this firmware (0: only with slot8, firmware 0)
   static constexpr uint32_t kMainBase = 0x21436587;
   void operator()(fake::Handle& h, const std::vector<uint8_t>& w) const {
     const uint8_t cmd = w[1];
@@ -1427,7 +1663,7 @@ struct RepeaterFirmware {
     if (cmd == 0x3F) {
       if (upstream) { r[2] = 1; h.input.push_back(r); return; }
       d[0] = d[11] = uint8_t(role); d[1] = 0;
-      put(d + 2, role ? kMainBase : 0); std::memcpy(d + 6, &netBase, 4); d[10] = role ? 0 : 1;
+      put(d + 2, role ? kMainBase : 0); std::memcpy(d + 6, &netBase, 4); d[10] = uint8_t(role ? 0 : mask);
     } else if (cmd == 0x23 && w[3] == 0) {
       put(d, 1000 * s); put(d + 4, 900 * s);   // polls, answers (relayed ones too): 10 % loss
     } else if (cmd == 0x3D) {
@@ -1436,15 +1672,17 @@ struct RepeaterFirmware {
     } else if (cmd == 0x3E && w[3] == 0) {
       put(d + 1, 60 * s); put(d + 1 + 4, 55 * s); put(d + 1 + 8, 50 * s); put(d + 1 + 12, 100);   // asked, SREPs, taken, ms
       put(d + 1 + 16 + 12, 0xFFFFFFFFu);
-      d[33] = 1;
+      d[33] = uint8_t(mask); d[36] = relaying; d[38] = autoBase ? 1 : 0; put(d + 39, autoBase);
+    } else if (cmd == 0x3E && w[3] == 2) {
+      put(d + 1, autoBase); put(d + 1 + 4, autoId);   // the auto repeater's net base and device id
     } else if (cmd == 0x3E && w[3] == 1 && w[4] == 0) {
       put(d + 1, 50 * s); put(d + 1 + 4, 40 * s);   // slot 0: relayed, taken
     } else if (cmd == 0x3E && w[3] == 1 && w[4] == 4) {
       put(d + 1 + 9 * 4, 30 * s); put(d + 1 + 9 * 4 + 4, 20 * s);   // slot 8 (slots 4-9 from 4)
     } else if (cmd == 0x29 && slot8) {
       d[w[3] == 6 ? 2 * 10 : 0] = 3;   // slots 0 and 8 used and active
-    } else if (cmd == 0x01 && slot8) {
-      std::memcpy(d, "OHDG", 4); d[60] = 10;   // 10 slots
+    } else if (cmd == 0x01 && (slot8 || firmware)) {
+      std::memcpy(d, "OHDG", 4); d[4] = uint8_t(firmware); d[5] = uint8_t(firmware >> 8); d[60] = slot8 ? 10 : 8;
     } else {
       return;
     }
@@ -1590,4 +1828,363 @@ TEST_F(Doorman, ADongleOpenedAgainStartsItsLinkStatsOver) {
   Access::Pump(*transport, t);
   EXPECT_EQ(sink.CountContaining("link (30 s)"), 1u);
   EXPECT_EQ(sink.CountContaining("link (30 s): slot 0: loss 2.0%, 5.0 kB/s, drops 0.0/s"), 1u);
+}
+
+namespace {
+std::vector<uint8_t> ChannelReply(uint8_t seq, uint16_t mask, const std::array<uint8_t, 16>& loss) {
+  std::vector<uint8_t> r(64, 0);
+  r[0] = 0x27;
+  r[1] = seq;
+  r[2] = 0;
+  r[3] = uint8_t(mask);
+  r[4] = uint8_t(mask >> 8);
+  for (int k = 0; k < 16; ++k) r[21 + k] = loss[size_t(k)];
+  return r;
+}
+}  // namespace
+
+TEST_F(Doorman, SingleDongleLogs30sChannelSummaryAlongsideLinkStats) {
+  Plug("A", L"TESTA");
+  Step();
+  Queue("A0", Info(0x0034));
+  Step();
+  Connect("A", 0, kA1, 0b1);
+  Queue("A0", Live(0b1, 0b1));
+  Step();
+  const double t0 = t;
+  const auto stats = [&](double at, uint32_t polls, uint32_t ok, uint32_t bytes, uint32_t drops) {
+    t = at;
+    Access::Pump(*transport, t);
+    Queue("A0", LinkStats(LastSeq("A0", 0x23), polls, ok, bytes, drops));
+    t += 0.01;
+    Access::Pump(*transport, t);
+  };
+  stats(t0 + 40, 1000, 990, 100000, 0);
+  stats(t0 + 70, 4000, 3930, 250000, 0);
+  // Feed a cmd 0x27 channel report inside the active [t0+70, t0+100] window: channels 0 and 1 off, rest at 4% loss.
+  std::array<uint8_t, 16> loss;
+  loss.fill(4);
+  Queue("A0", ChannelReply(LastSeq("A0", 0x27), 0xFFFC, loss));
+  t = t0 + 80;
+  Access::Pump(*transport, t);
+  t = t0 + 100;
+  Access::Pump(*transport, t);
+  EXPECT_EQ(sink.CountContaining("link (30 s): slot 0: loss 2.0%, 5.0 kB/s, drops 0.0/s"), 1u);
+  EXPECT_EQ(sink.CountContaining("channels (30 s): home FFFF, mask FFFC (14/16 on), avg loss%: 2404=off 2409=off 2414=4"), 1u);
+}
+
+TEST_F(Doorman, The30sSyncLineReportsWindowDeltasOnlyWhenFollowing) {
+  Plug("A", L"TESTA");
+  Step();
+  Queue("A0", Info(0x0035));
+  Step();
+  const double t0 = t + 1;
+  const auto status = [&](double at, uint8_t mode, uint32_t windows, uint32_t heard, uint32_t lost, uint32_t restarts,
+                          uint8_t slot, uint8_t reserve) {
+    t = t0 + at;
+    Access::Pump(*transport, t);
+    const uint8_t seq = LastSeq("A0", 0x44);
+    ASSERT_NE(seq, 0);
+    std::vector<uint8_t> r(37, 0);
+    r[0] = 0x44; r[1] = seq;
+    uint8_t* d = r.data() + 3;
+    d[0] = mode; d[3] = slot; d[4] = 5; d[33] = reserve;
+    std::memcpy(d + 11, &lost, 4);
+    std::memcpy(d + 21, &windows, 4);
+    std::memcpy(d + 25, &heard, 4);
+    std::memcpy(d + 29, &restarts, 4);
+    t += 0.01;
+    Queue("A0", std::move(r));
+    Access::Pump(*transport, t);
+  };
+  const std::string prefix = "Doorman Dongle OHDG-TESTA sync (30 s): ";
+  status(0, 2, 1000, 900, 5, 6, 103, 0);
+  status(1.1, 2, 1020, 919, 5, 6, 97, 0);
+  status(2.2, 2, 1040, 938, 5, 6, 97, 50);
+  status(3.3, 2, 1060, 957, 5, 6, 103, 50);
+  status(4.4, 2, 1080, 976, 5, 6, 103, 0);
+  status(29, 0, 1700, 1570, 7, 8, 97, 0);
+  EXPECT_EQ(sink.CountContaining(prefix), 0u);
+  status(30.1, 2, 1720, 1583, 7, 9, 103, 50);
+  EXPECT_EQ(sink.Count(prefix + "following, 720 listen windows, 683 with leader beacon, 2 sync losses, 3 cycle restarts"
+                                ", shared slot 824 us x 5 (776-824 us, 4 changes), repeater reserve 400 us (0-400 us, 3 changes)"), 1u);
+
+  status(31.2, 1, 1720, 1583, 7, 9, 103, 50);
+  status(32.3, 1, 1720, 1583, 7, 9, 103, 25);
+  status(33.4, 1, 1720, 1583, 7, 9, 100, 25);
+  status(61, 1, 1720, 1583, 8, 11, 100, 50);
+  EXPECT_EQ(sink.Count(prefix + "leading, 1 sync losses, 2 cycle restarts"
+                                ", shared slot 800 us x 5 (800-824 us, 1 change), repeater reserve 400 us (200-400 us, 2 changes)"), 1u);
+  status(92, 0, 1720, 1583, 9, 11, 100, 50);   // out of step at the mark: no line, the interval runs on
+  EXPECT_EQ(sink.CountContaining(prefix), 2u);
+  status(122.1, 1, 1720, 1583, 9, 11, 100, 50);
+  EXPECT_EQ(sink.Count(prefix + "leading, 1 sync losses, 0 cycle restarts, shared slot 800 us x 5, repeater reserve 400 us"), 1u);
+
+  status(124, 2, 1725, 1588, 9, 11, 80, 0);
+  status(125.1, 2, 2, 1, 0, 0, 103, 20);   // the dongle reset its totals and timing baseline
+  status(128, 2, 45, 40, 0, 0, 103, 20);
+  EXPECT_EQ(sink.CountContaining(prefix), 3u);
+  status(156, 2, 602, 581, 0, 0, 103, 20);
+  EXPECT_EQ(sink.Count(prefix + "following, 600 listen windows, 580 with leader beacon, 0 sync losses, 0 cycle restarts"
+                                ", shared slot 824 us x 5, repeater reserve 160 us"), 1u);
+}
+
+// ---- device radio updates over the air ----
+namespace {
+// A VIVE Tracker 1.0 style radio image (app at 0x400): small, so a test sends it in a few dozen blocks.
+std::string TestRadioImage(uint32_t version) {
+  std::string img(0x480, '\0');
+  auto put = [&](size_t at, uint32_t v) { for (int b = 0; b < 4; ++b) img[at + size_t(b)] = char(v >> (8 * b)); };
+  put(0x00, 0x20003000);   // stack
+  put(0x04, 0x00000401);   // reset, in the app
+  put(0x10, 0x480);        // length
+  put(0x18, version);
+  for (size_t i = 0x40; i < img.size(); ++i) img[i] = char(i * 7);
+  return img;
+}
+// The radio's updater (radio-fw air_update) and its 'X' version, for one slot of dongle "A".
+struct FakeRadio {
+  int slot = 1;
+  uint32_t version = 0;
+  bool answersRestart = true;   // 'R' (radios without it are turned off instead)
+  std::string staged, committedSig;
+  bool open = false, committed = false, restartAsked = false, poweredOff = false;
+  void Reply(const std::vector<uint8_t>& frame) {
+    fake::Handle* h = fake::Open("A" + std::to_string(slot % 4));
+    if (h) h->input.push_back(Stream(slot, frame));
+  }
+  void operator()(fake::Handle& h, const std::vector<uint8_t>& w) {
+    if (h.path != "A0" || w.size() < 6 || w[1] != 0x21 || w[3] != slot) return;
+    const std::vector<uint8_t> f(w.begin() + 5, w.begin() + 5 + w[4]);
+    if (f.size() >= 3 && f[0] == 'P' && f[1] == 0x9f) { poweredOff = true; return; }
+    if (f.size() < 2 || f[0] != 0xF0) return;
+    std::vector<uint8_t> r = {0xF0, f[1], 0};
+    switch (f[1]) {
+      case 'X': r = {0xF0, 'X', uint8_t(version), uint8_t(version >> 8), uint8_t(version >> 16), uint8_t(version >> 24)}; break;
+      case 'Y': open = true; staged.clear(); break;
+      case 'Z': {
+        uint32_t off = 0;
+        std::memcpy(&off, f.data() + 2, 4);
+        if (!open || off != staged.size()) r[2] = 3;
+        else staged.append(f.begin() + 6, f.end());
+        const uint32_t at = uint32_t(staged.size());
+        for (int b = 0; b < 4; ++b) r.push_back(uint8_t(at >> (8 * b)));
+        break;
+      }
+      case '[': committedSig.assign(f.begin() + 2, f.end()); committed = true; break;
+      case 'R': if (!answersRestart) return; restartAsked = true; break;
+      default: return;
+    }
+    Reply(r);
+  }
+};
+}  // namespace
+
+class DoormanRadioUpdate : public Doorman {
+ protected:
+  fs::path images;
+  FakeRadio radio;
+  void SetUp() override {
+    Doorman::SetUp();
+    images = configs / "radio";
+    fs::create_directories(images);
+    std::ofstream(images / "doorman-radio-neo.bin", std::ios::binary) << TestRadioImage(DML_VERSION_HTC);
+  }
+  void Restart(bool autoUpdate) {
+    transport->Stop();
+    lh::usb::UsbTransportOptions options;
+    options.steamLighthouseConfigDir = configs.string();
+    options.radioImageDir = images.string();
+    options.autoRadioUpdate = autoUpdate;
+    transport = std::make_unique<lh::usb::UsbTransport>(&sink, options);
+    sink.transport = transport.get();
+    fake::onWrite = std::ref(radio);
+  }
+  lh::usb::UsbTransport::Receiver Slot1() {
+    for (const auto& r : transport->Receivers())
+      if (r.serial == "OHDG-TESTA/1") return r;
+    return {};
+  }
+  void StepUntil(const std::function<bool()>& done, int steps = 400) {
+    for (int i = 0; i < steps && !done(); ++i) Step();
+  }
+};
+
+TEST_F(DoormanRadioUpdate, AnIncompatibleRadioIsUpdatedOnItsOwnAndRestarts) {
+  radio.version = DML_RADIO_MIN_HTC - 1;   // older than this driver's dongles can talk to
+  Restart(true);
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  StepUntil([&] { return Slot1().radio != 0; });
+  EXPECT_TRUE(Slot1().radioIncompatible);
+  EXPECT_EQ(sink.CountContaining("is too old for this openhouse"), 1u);
+  // Its data isn't taken while it's too old: no IMU reaches the device, though it's listed.
+  for (int k = 0; k < 5; ++k) { Queue("A1", Imu(1, uint8_t(k))); Step(); }
+  EXPECT_EQ(sink.imuSamples, 0);
+  EXPECT_EQ(EndpointsOf(Serial(kA1)), 3u);
+  StepUntil([&] { return radio.restartAsked; });
+  ASSERT_TRUE(radio.committed);
+  EXPECT_EQ(radio.staged.substr(0, 0x480), TestRadioImage(DML_VERSION_HTC));
+  EXPECT_EQ(radio.committedSig, lh::radio::Signature(TestRadioImage(DML_VERSION_HTC)));
+  StepUntil([&] { return Slot1().update == "turnOn"; }, 10);   // the slot table refreshes each second
+  EXPECT_EQ(Slot1().update, "turnOn");   // restarting: waits for it to come back
+  // It restarts: gone, back with the new radio.
+  radio.version = DML_VERSION_HTC;
+  Queue("A0", Live(0));
+  Step(); Step();
+  Connect("A", 1, kA1, 0b10);
+  StepUntil([&] { return Slot1().update == "done"; }, 60);
+  EXPECT_EQ(Slot1().update, "done");
+  EXPECT_FALSE(Slot1().radioIncompatible);
+  EXPECT_FALSE(radio.poweredOff);
+}
+
+TEST_F(DoormanRadioUpdate, AnOldButCompatibleRadioWaitsToBeAsked) {
+  radio.version = DML_RADIO_MIN_HTC;   // older than the driver's own only if MIN < current
+  Restart(true);
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  StepUntil([&] { return Slot1().radio != 0; });
+  for (int i = 0; i < 20; ++i) Step();
+  EXPECT_FALSE(radio.open);   // not on its own
+  for (int k = 0; k < 5; ++k) { Queue("A1", Imu(1, uint8_t(k))); Step(); }
+  EXPECT_GT(sink.imuSamples, 0);   // a compatible radio's data is taken
+  ASSERT_TRUE(transport->StartRadioUpdate("OHDG-TESTA/1"));
+  StepUntil([&] { return radio.committed; });
+  EXPECT_TRUE(radio.committed);
+}
+
+TEST_F(DoormanRadioUpdate, ARadioWithoutRestartIsTurnedOffToInstall) {
+  radio.version = DML_RADIO_MIN_HTC - 1;
+  radio.answersRestart = false;
+  Restart(true);
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  StepUntil([&] { return radio.poweredOff; });
+  EXPECT_TRUE(radio.poweredOff);
+  StepUntil([&] { return Slot1().update == "turnOn"; }, 10);
+  EXPECT_EQ(Slot1().update, "turnOn");
+}
+
+TEST_F(DoormanRadioUpdate, WithoutAnImageItFailsAndSaysWhy) {
+  fs::remove(images / "doorman-radio-neo.bin");
+  lh::usb::SetRadioImageDirectory("");   // forget the image loaded by an earlier test
+  radio.version = DML_RADIO_MIN_HTC - 1;
+  Restart(true);
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  StepUntil([&] { return Slot1().update == "failed"; }, 60);
+  EXPECT_EQ(Slot1().update, "failed");
+  EXPECT_NE(Slot1().updateError.find("missing"), std::string::npos) << Slot1().updateError;
+  EXPECT_FALSE(radio.open);
+}
+
+// openhouse-updater writing a dongle's firmware: the transport lets go of it until it's given back.
+TEST_F(Doorman, AHeldDongleIsClosedUntilTakenBack) {
+  Plug("A", L"TESTA");
+  Step();
+  Connect("A", 1, kA1, 0b10);
+  ASSERT_NE(fake::Open("A0"), nullptr);
+  ASSERT_EQ(EndpointsOf(Serial(kA1)), 3u);
+  transport->HoldDoormanDongle("OHDG-TESTA", 120);
+  Step(); Step();
+  EXPECT_EQ(fake::Open("A0"), nullptr);       // every handle closed
+  EXPECT_EQ(EndpointsOf(Serial(kA1)), 0u);    // its device dropped
+  for (int i = 0; i < 5; ++i) Step();
+  EXPECT_EQ(fake::Open("A0"), nullptr);       // and not opened again by the scans
+  transport->HoldDoormanDongle("OHDG-TESTA", 0);
+  for (int i = 0; i < 10 && !fake::Open("A0"); ++i) Step();
+  EXPECT_NE(fake::Open("A0"), nullptr);
+}
+
+namespace {
+// The 30 s link lines of a dongle, in order.
+std::vector<std::string> LinkLines(const Sink& sink, const std::string& dongle) {
+  std::lock_guard lock(sink.logMutex);
+  std::vector<std::string> out;
+  for (const auto& l : sink.logs)
+    if (l.rfind("Doorman Dongle " + dongle + " link (30 s):", 0) == 0) out.push_back(l);
+  return out;
+}
+// A slot entry's "N answers from a repeater (P%)" in a 30 s line; false without one.
+bool FromRepeater(const std::string& line, unsigned* n, double* percent) {
+  const size_t at = line.find(" answers from a repeater (");
+  if (at == std::string::npos) return false;
+  const size_t start = line.rfind(", ", at);
+  return start != std::string::npos &&
+         std::sscanf(line.c_str() + start + 2, "%u answers from a repeater (%lf%%)", n, percent) == 2;
+}
+}  // namespace
+
+// A main logs its repeaters joining and leaving and relaying starting and stopping, once each, named by the
+// serial an auto repeater sends; nothing while that stays the same, and at most a line in 30 s.
+TEST_F(Doorman, AMainLogsItsRepeatersJoiningLeavingAndRelaying) {
+  Plug("A", L"TESTA");
+  RepeaterFirmware fw{false, 0, RepeaterFirmware::kMainBase, &t, t};
+  fw.mask = 0;
+  fw.firmware = 0x0033;   // repeaters that join on their own: from 0x0032
+  fake::onWrite = [&fw](fake::Handle& h, const std::vector<uint8_t>& w) { fw(h, w); };
+  const auto run = [&](double seconds) { for (const double end = t + seconds; t < end;) Step(); };
+  const auto lines = [&] { return sink.CountContaining("Doorman Dongle OHDG-TESTA: repeaters in use"); };
+  const std::string head = "Doorman Dongle OHDG-TESTA: repeaters in use ";
+  run(10);
+  ASSERT_EQ(sink.Count("Doorman Dongle OHDG-TESTA: main, repeaters in use 0x0"), 1u);
+  EXPECT_EQ(lines(), 0u) << "none in use, as at the open";
+  fw.mask = 1; fw.autoBase = 0x5A5A0001; fw.autoId = 0x0000C0DE;   // a spare dongle joins on its own
+  run(10);
+  EXPECT_EQ(sink.Count(head + "0x1, repeater 0 (0000C0DE) joined, standby"), 1u);
+  EXPECT_EQ(lines(), 1u) << "one line, with its serial";
+  run(60);
+  EXPECT_EQ(lines(), 1u) << "nothing while it stays as it is";
+  fw.relaying = true;
+  run(3);
+  EXPECT_EQ(sink.Count(head + "0x1, repeater 0 (0000C0DE), relaying"), 1u);
+  for (int i = 0; i < 20; ++i) { fw.relaying = !fw.relaying; run(1); }   // on and off
+  EXPECT_EQ(lines(), 2u) << "at most a line in 30 s";
+  fw.relaying = false;
+  run(15);
+  EXPECT_EQ(sink.Count(head + "0x1, repeater 0 (0000C0DE), standby"), 1u) << "then the state at the end";
+  EXPECT_EQ(lines(), 3u);
+  fw.mask = 0; fw.autoBase = fw.autoId = 0;   // gone (unplugged, out of range)
+  run(35);
+  EXPECT_EQ(sink.Count(head + "0x0, repeater 0 (0000C0DE) left"), 1u);
+  EXPECT_EQ(lines(), 4u);
+}
+
+// With a repeater in use, each slot's entry in the 30 s line counts the answers taken from it, and that against
+// the slot's answers. Without one the line stays as it was, for the tools that read it.
+TEST_F(Doorman, The30sLinkLineCountsAnswersFromARepeater) {
+  Plug("A", L"TESTA");
+  RepeaterFirmware fw{false, 0, RepeaterFirmware::kMainBase, &t, t};
+  fw.mask = 0;
+  fake::onWrite = [&fw](fake::Handle& h, const std::vector<uint8_t>& w) { fw(h, w); };
+  const auto run = [&](double seconds) { for (const double end = t + seconds; t < end;) Step(); };
+  Step();
+  Queue("A0", Live(0b1, 0b1));
+  Step();
+  Queue("A0", Ident(0, kA1));
+  run(100);
+  const std::string plain = "Doorman Dongle OHDG-TESTA link (30 s): slot 0: loss 10.0%, 0.0 kB/s, drops 0.0/s, rssi 0/0 dBm";
+  auto links = LinkLines(sink, "OHDG-TESTA");
+  ASSERT_GE(links.size(), 2u);
+  EXPECT_EQ(links.back(), plain) << "no repeater: as before";
+  const size_t before = links.size();
+  fw.mask = 1;   // 900 answers a second, 40 of them taken from the repeater
+  run(65);
+  links = LinkLines(sink, "OHDG-TESTA");
+  ASSERT_GE(links.size(), before + 2);
+  unsigned n = 0;
+  double percent = 0;
+  ASSERT_TRUE(FromRepeater(links.back(), &n, &percent)) << links.back();
+  EXPECT_NEAR(n, 40 * 30, 40 * 1.5);
+  EXPECT_NEAR(percent, 100.0 * 40 / 900, 0.3);
+  EXPECT_EQ(links.back().rfind(plain + ", ", 0), 0u) << "added at the end";
+  fw.mask = 0;
+  run(65);
+  links = LinkLines(sink, "OHDG-TESTA");
+  EXPECT_EQ(links.back(), plain) << "none in use for a whole 30 s: as before again";
 }

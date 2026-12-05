@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+#include "common/nordic_dfu.hpp"
 #include "device_type.hpp"
 #include "drives.hpp"
 #include "driver_install.hpp"
@@ -144,7 +145,7 @@ class Ui {
   bool RuntimesClosed();
   bool DeviceAccess();  // Linux: draws the udev notice; true when this user can open devices  // draws the "close SteamVR" notice; true when nothing is running
   void Back(Page to);
-  bool BackButton(const char* label = "< Back");  // Back's button, for a step back within a page
+  bool BackButton(const char* label = nullptr);  // Back's button, for a step back within a page
 
   void Home();
   void InstallPage(bool install);
@@ -212,7 +213,8 @@ class Ui {
   int dongleBoard_ = 0;  // board picked: 0 UF2, 1 Holyiot 21017, 2 PCA10059 (DoormanDongleInfo::board)
   struct DongleSeen {
     std::vector<Uf2Drive> drives;
-    std::vector<std::string> ports;
+    std::vector<lh::dfu::BootloaderPort> ports;
+    std::vector<lh::dfu::SlimeVrPort> slimeReceivers;
     std::vector<DoormanDongleInfo> dongles;
     std::vector<std::string> indexRadios, indexBootloaders;   // the Index's stock radios, and radios in Valve's bootloader
   };

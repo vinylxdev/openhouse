@@ -23,6 +23,8 @@ for copyright in "$prefix"/share/*/copyright; do
 done
 cp "$repo/third_party/hidapi/LICENSE-bsd.txt" "$out/lh-licenses/hidapi.txt"
 cp "$repo/third_party/imgui/LICENSE.txt" "$out/lh-licenses/imgui.txt"
+mkdir -p "$out/lh-licenses/fusion-pixel"
+cp -R "$repo/third_party/fusion-pixel/licenses/." "$out/lh-licenses/fusion-pixel/"
 for notice in "$repo"/third_party/lighthouse-ble/*.txt; do cp "$notice" "$out/lh-licenses/lighthouse-ble-$(basename "$notice")"; done
 for package in openvr glfw systemd; do
   # -L: copies of what the notices link to (systemd's MIT-0.txt is a link into /usr/share/doc)
@@ -30,7 +32,7 @@ for package in openvr glfw systemd; do
 done
 find "$out/lh-licenses" -xtype l -delete  # a link whose target wasn't there
 # Every app stands alone (liblh's code is built in); none keeps the build directory as its RUNPATH.
-for app in lhtool lhcapture lhviz lhsession openhouse-viewer openhouse-overlay doorman-dongle-manager; do
+for app in lhtool lhcapture lhviz lhsession openhouse-viewer openhouse-overlay doorman-dongle-manager openhouse-updater openhouse-basestations; do
   cp "$build/$app" "$out/apps/"
   strip "$out/apps/$app"
   patchelf --remove-rpath "$out/apps/$app"

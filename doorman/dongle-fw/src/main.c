@@ -37,16 +37,51 @@ extern uint32_t __isr_vector[];
 /* LEDs on PWM0 at 1 kHz, so they can pulse. A first-edge-rising PWM is low for COMP of TOP counts: an active-low
    LED is lit for COMP, an active-high one for TOP - COMP. A board with an RGB LED (the PCA10059 and the Holyiot
    21017, a copy of it) shows everything on it; other boards on their one LED. */
-#define HAVE_RGB BOARD_HAS_RGB
+#ifndef BOARD_HAS_WS2812_SPI
+#define BOARD_HAS_WS2812_SPI 0
+#endif
+#define HAVE_RGB (BOARD_HAS_RGB || BOARD_HAS_WS2812_SPI)
+#if BOARD_HAS_WS2812_SPI
+/* Single WS2812B driven over 4 MHz SPIM2 (one 8-bit SPI frame per WS2812 bit: 0x70 = 1, 0x40 = 0). */
+static uint8_t ws_buf[24];
+static uint8_t ws_on;
+static void led_ws_init(void)
+{
+  NRF_SPIM2->PSEL.SCK  = BOARD_WS2812_SCK_PIN;
+  NRF_SPIM2->PSEL.MOSI = BOARD_WS2812_MOSI_PIN;
+  NRF_SPIM2->PSEL.MISO = 0xFFFFFFFFu;
+  NRF_SPIM2->CONFIG = 0;
+  NRF_SPIM2->FREQUENCY = 0x40000000u;         /* 4 Mbps */
+  NRF_SPIM2->ENABLE = 7;
+  ws_on = 1;
+}
+static void led_set(uint8_t r, uint8_t g, uint8_t b)
+{
+  static uint32_t last = 0xFFFFFFFFu;
+  if (!ws_on) led_ws_init();
+  /* Scale 0-255 down to 0-31 so a bare WS2812B isn't blinding. */
+  const uint32_t grb = ((uint32_t)(g >> 3) << 16) | ((uint32_t)(r >> 3) << 8) | (uint32_t)(b >> 3);
+  if (grb == last) return;
+  last = grb;
+  /* EasyDMA may still be reading ws_buf. Wait here in the main loop, after link_poll(), before
+     reusing the buffer. A full 24-byte SPI transfer takes 48 us on the wire at 4 Mbps. */
+  while (NRF_SPIM2->EVENTS_STARTED && !NRF_SPIM2->EVENTS_END) {}
+  NRF_SPIM2->EVENTS_STARTED = 0;
+  NRF_SPIM2->EVENTS_END = 0;
+  for (int i = 0; i < 24; i++) ws_buf[i] = ((grb >> (23 - i)) & 1u) ? 0x70u : 0x40u;
+  NRF_SPIM2->TXD.PTR = (uint32_t)ws_buf;
+  NRF_SPIM2->TXD.MAXCNT = sizeof ws_buf;
+  NRF_SPIM2->TASKS_START = 1;
+}
+#elif BOARD_HAS_LED
 #if BOARD_HAS_RGB
 static const uint8_t led_pins[3] = { BOARD_RGB_R_PIN, BOARD_RGB_G_PIN, BOARD_RGB_B_PIN };
 #define LED_N 3
-#elif BOARD_HAS_LED
+#else
 static const uint8_t led_pins[1] = { BOARD_LED_PORT * 32 + BOARD_LED_PIN };
 #define LED_N 1
 #endif
 #define LED_ACTIVE_LOW BOARD_LED_ACTIVE_LOW
-#if BOARD_HAS_LED
 #define RGB_TOP 1000u
 static uint16_t led_seq[4];
 static uint8_t led_pwm_on;
@@ -290,6 +325,26 @@ static void handle(const uint8_t *in, uint16_t len) {
     pending_reply = 1;
 }
 
+/* A repeater: a command its main relayed over the air (link_remote_take). Only its info and self-update (banks.h)
+   are taken; the reply goes back with the next SREPs. A commit's restart waits a moment, so that reply gets out. */
+static uint32_t remote_reset_ms;
+static void remote_run(void) {
+    if (pending_reply || pending_action) return;    /* a USB command's reply still going out: next pass */
+    uint8_t in[64];
+    const int n = link_remote_take(in);
+    if (n < 2) return;
+    const uint8_t c = in[0];
+    if (c != CMD_INFO && c != CMD_BANK_BEGIN && c != CMD_BANK_WRITE && c != CMD_BANK_COMMIT) {
+        const uint8_t r[3] = { c, in[1], ST_BAD_CMD };
+        link_remote_reply(r, 3);
+        return;
+    }
+    handle(in, (uint16_t)n);
+    pending_reply = 0;                              /* not for USB */
+    link_remote_reply(reply, c == CMD_INFO ? 64 : 3 + 8);
+    if (pending_action == CMD_RESET) { pending_action = 0; remote_reset_ms = ms_ticks + 600; if (!remote_reset_ms) remote_reset_ms = 1; }
+}
+
 static void do_action(uint8_t a, uint8_t arg) {
     uint32_t t = ms_ticks; while (ms_ticks - t < 20) tud_task();   /* let the reply leave */
     switch (a) {
@@ -405,6 +460,8 @@ int main(void) {
         if (!safe_mode) link_poll();        /* one TDMA cycle; services USB through usb_service() */
         if (pending_scan) { pending_scan = 0; link_rssi_scan(scan_first, reply + 3, 60); reply[2] = ST_OK; pending_reply = 1; }
         usb_service();
+        remote_run();
+        if (remote_reset_ms && (int32_t)(ms_ticks - remote_reset_ms) >= 0) NVIC_SystemReset();   /* the stub boots the new bank */
         if (pending_action && !pending_reply) { uint8_t a = pending_action; pending_action = 0; do_action(a, reply[3]); }
         /* Repeater: relaying = solid (green); attached, nothing to relay = slow pulse (orange), or 1 s on and
            1 s off on a plain LED; weak signal to its main = fast flash (orange); looking for a main = a short
@@ -417,17 +474,24 @@ int main(void) {
         else if (sat == 3) { period = 150; on = 75; }
         else { period = tud_mounted() ? 1000 : 200; on = period / 10; }
         const int lit = ms_ticks % period < on; (void)lit;   /* (no LED on some boards) */
-#if BOARD_HAS_LED
+#if BOARD_HAS_LED || BOARD_HAS_WS2812_SPI
+        /* The light goes dark once nothing has changed for a minute, so a dongle doesn't light up a room
+           all night. It's on after power-up and while pairing is open. */
+        static uint32_t shown = ~0u, changed_ms;
+        const uint32_t state = link_led_state() | (tud_mounted() ? 0x80000000u : 0);
+        if (state != shown) { shown = state; changed_ms = ms_ticks; }
+        const int awake = link_pairing() || ms_ticks - changed_ms < 60000u;
         const uint8_t pl = pulse(ms_ticks, 2000);
 #if HAVE_RGB
         LED_OFF();                                              /* (its plain green LED: the RGB one shows it all) */
-        if (sat == 2) led_set(0, 255, 0);
+        if (!awake) led_set(0, 0, 0);
+        else if (sat == 2) led_set(0, 255, 0);
         else if (sat == 1) led_set(pl, (uint8_t)(pl * 2 / 5), 0);
         else if (sat == 3) led_set(lit ? 255 : 0, lit ? 100 : 0, 0);
         else if (sat == 0) led_set(0, 0, lit ? 255 : 0);
         else led_set(0, lit ? 255 : 0, 0);                      /* a main: green, its blink */
 #else
-        led_set(sat == 1 ? pl : lit ? 255 : 0, 0, 0);
+        led_set(!awake ? 0 : sat == 1 ? pl : lit ? 255 : 0, 0, 0);
 #endif
 #endif
     }

@@ -82,9 +82,6 @@ On **Linux** the build links FreeType (`IMGUI_ENABLE_FREETYPE`) because Noto CJK
 outlines, which stb_truetype cannot load; `docs/development.md` lists the package. Windows keeps
 stb_truetype, which reads the `.ttc` files listed above (face 0).
 
-**Only the default font carries the name fonts.** `MergeTrackerNameFonts` merges into
-`Fonts.back()`, and the overlay merges once, after adding the default font. That is sufficient
-because every device label is drawn with the default font — including the detail heading, which
-uses `PushFont(nullptr, size)` to *scale* the current font rather than switching to `g_title`. If
-a name ever needs `g_title` or `g_huge`, merge into those as well, at the cost of another copy of
-each font file in memory.
+The Simplified Chinese and Japanese UI faces use regional Fusion Pixel glyphs for the translated
+text and installed fonts for additional characters in device names. Titles use the same face at
+26 or 39 px, so a device name has the same fallback fonts in the list and the detail heading.

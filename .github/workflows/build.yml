@@ -31,16 +31,11 @@ env:
 
 jobs:
   linux:
-    needs: firmware
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # The firmware job's images: every package carries the same build (scripts/stage-firmwares.py).
-      - uses: actions/download-artifact@v4
-        with:
-          name: firmwares
-          path: ${{ runner.temp }}/firmwares
-      - run: echo "OPENHOUSE_FIRMWARES=$RUNNER_TEMP/firmwares" >> "$GITHUB_ENV"
+      # Built alongside the firmware job: linux-package / windows-package add its images afterwards.
+      - run: echo "OPENHOUSE_FIRMWARES=none" >> "$GITHUB_ENV"
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -96,23 +91,17 @@ jobs:
         run: ctest --test-dir build-release --output-on-failure
       - uses: actions/upload-artifact@v4
         with:
-          name: openhouse-linux-x64
+          name: openhouse-linux-x64-nofw
           path: dist/openhouse-linux-x64.tar.gz
           if-no-files-found: error
+          retention-days: 1
 
   windows:
-    needs: firmware
     runs-on: ubuntu-24.04
-    outputs:
-      unsigned-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
-      # The firmware job's images: every package carries the same build (scripts/stage-firmwares.py).
-      - uses: actions/download-artifact@v4
-        with:
-          name: firmwares
-          path: ${{ runner.temp }}/firmwares
-      - run: echo "OPENHOUSE_FIRMWARES=$RUNNER_TEMP/firmwares" >> "$GITHUB_ENV"
+      # Built alongside the firmware job: linux-package / windows-package add its images afterwards.
+      - run: echo "OPENHOUSE_FIRMWARES=none" >> "$GITHUB_ENV"
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -167,6 +156,56 @@ jobs:
         with:
           path: .vcpkg-cache
           key: vcpkg-mingw-${{ hashFiles('vcpkg.json', 'cmake/triplets/*') }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openhouse-windows-x64-nofw
+          path: dist/openhouse-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+      # Unstripped binaries for reading crash records (common/crash_log.hpp); not part of a release.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openhouse-windows-x64-symbols
+          path: dist/openhouse-windows-x64-symbols.zip
+          retention-days: 90
+
+  # The packages with the firmware job's images added (scripts/add-firmwares.py): the builds don't wait for it.
+  linux-package:
+    needs: [linux, firmware]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openhouse-linux-x64-nofw
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmwares
+          path: ${{ runner.temp }}/firmwares
+      - run: python3 scripts/add-firmwares.py dist/openhouse-linux-x64.tar.gz "$RUNNER_TEMP/firmwares"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openhouse-linux-x64
+          path: dist/openhouse-linux-x64.tar.gz
+          if-no-files-found: error
+
+  windows-package:
+    needs: [windows, firmware]
+    runs-on: ubuntu-24.04
+    outputs:
+      unsigned-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: openhouse-windows-x64-nofw
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmwares
+          path: ${{ runner.temp }}/firmwares
+      - run: python3 scripts/add-firmwares.py dist/openhouse-windows-x64.zip "$RUNNER_TEMP/firmwares"
       # The unsigned package, also what SignPath signs (.signpath/artifact-configuration.xml:
       # GitHub stores it as a ZIP holding openhouse-windows-x64.zip).
       - name: Upload the package
@@ -176,12 +215,6 @@ jobs:
           name: openhouse-windows-x64
           path: dist/openhouse-windows-x64.zip
           if-no-files-found: error
-      # Unstripped binaries for reading crash records (common/crash_log.hpp); not part of a release.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openhouse-windows-x64-symbols
-          path: dist/openhouse-windows-x64-symbols.zip
-          retention-days: 90
 
   # Code signing through SignPath (signpath.io), for release builds only: a manual run ("Run
   # workflow") by the repository owner, which builds with --release. Pushes, tags, pull
@@ -191,7 +224,7 @@ jobs:
   # test-signing policy until the production certificate is in, then the release one) and
   # SIGNPATH_ARTIFACT_CONFIGURATION_SLUG.
   windows-signed:
-    needs: windows
+    needs: windows-package
     if: >-
       github.repository == 'YusufOzmen01/openhouse' &&
       github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner
@@ -210,7 +243,7 @@ jobs:
           # configuration, .signpath/artifact-configuration.xml): two different SignPath slugs.
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ needs.windows.outputs.unsigned-artifact-id }}
+          github-artifact-id: ${{ needs.windows-package.outputs.unsigned-artifact-id }}
           wait-for-completion: true
           # Each signing waits for manual approval in SignPath (a release policy rule): up
           # to 2 h, then the job fails and the request can still be approved and re-run.
@@ -230,13 +263,16 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi python3-fonttools
       # The packages carry the images (scripts/stage-firmwares.py); this checks lhbs on the host.
       - name: Build and host test
         run: scripts/build-firmware.sh
       # The apps' board table has to match doorman/boards.
       - name: Board table
         run: python3 doorman/tools/boards.py check-cpp src/common/doorman_boards.hpp
+      # Every character the translations use has to be in the UI font its language is drawn with.
+      - name: UI fonts
+        run: python3 scripts/check-ui-fonts.py
       # Every image the packages carry: one zip per dongle board, the radios, lhbs.
       - name: Build the firmwares
         run: python3 scripts/stage-firmwares.py "$RUNNER_TEMP/stage"

@@ -1,0 +1,1439 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh-Hans\n"
+"X-Language-Name: 简体中文\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: apps/openhouse-installer/drives.cpp:196
+msgid "it's too small to be base station firmware"
+msgstr "文件太小，不是有效的基站固件"
+
+#: apps/openhouse-installer/drives.cpp:197
+msgid "it's larger than the base station's 128 KiB flash"
+msgstr "固件超过基站 128 KiB 的闪存容量"
+
+#: apps/openhouse-installer/drives.cpp:205
+msgid "its vector checksum is wrong (it isn't base station firmware)"
+msgstr "向量表校验失败，文件不是有效的基站固件"
+
+#: apps/openhouse-installer/drives.cpp:210
+msgid "it would lock the base station's bootloader"
+msgstr "写入此文件会永久锁定基站的引导程序"
+
+#: apps/openhouse-installer/drives.cpp:220
+#: apps/openhouse-installer/drives.cpp:237
+msgid "couldn't open the base station's firmware.bin for writing"
+msgstr "无法打开基站上的 firmware.bin 进行写入"
+
+#: apps/openhouse-installer/drives.cpp:254
+msgid "writing to the base station failed"
+msgstr "写入基站失败"
+
+#: apps/openhouse-installer/drives.cpp:330
+#, c-format
+msgid "couldn't read install.uf2 from %s"
+msgstr "无法从 %s 读取 install.uf2"
+
+#: apps/openhouse-installer/drives.cpp:334
+#, c-format
+msgid "invalid UF2 image in %s"
+msgstr "%s 中的 UF2 镜像无效"
+
+#: apps/openhouse-installer/drives.cpp:339
+msgid "couldn't write to the dongle's drive"
+msgstr "无法写入接收器的 USB 驱动器"
+
+#: apps/openhouse-installer/drives.cpp:346
+msgid "the UF2 drive stopped accepting firmware blocks"
+msgstr "UF2 驱动器已停止接收固件数据块"
+
+#: apps/openhouse-installer/ui.cpp:110
+msgid "GND"
+msgstr "GND"
+
+#: apps/openhouse-installer/ui.cpp:111
+msgid "RST"
+msgstr "RST"
+
+#: apps/openhouse-installer/ui.cpp:116
+msgid "Double tap these pins"
+msgstr "将这两根引脚短接两次"
+
+#: apps/openhouse-installer/ui.cpp:117
+msgid "together for DFU mode"
+msgstr "进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:149
+msgid "Solder here"
+msgstr "在此处焊接"
+
+#: apps/openhouse-installer/ui.cpp:151
+msgid "Ceramic antenna"
+msgstr "陶瓷天线"
+
+#: apps/openhouse-installer/ui.cpp:156
+msgid "31.2 mm"
+msgstr "31.2 mm"
+
+#: apps/openhouse-installer/ui.cpp:222
+msgid "Bring a magnet close"
+msgstr "让磁铁靠近"
+
+#: apps/openhouse-installer/ui.cpp:270
+msgid "RESET"
+msgstr "RESET"
+
+#: apps/openhouse-installer/ui.cpp:274
+msgid "Press RESET"
+msgstr "按下 RESET"
+
+#: apps/openhouse-installer/ui.cpp:341
+msgid "Short"
+msgstr "短接"
+
+#: apps/openhouse-installer/ui.cpp:564
+msgid "Working..."
+msgstr "处理中..."
+
+#: apps/openhouse-installer/ui.cpp:577
+msgid "Not flashable. Report it so it can be added"
+msgstr "不支持刷写,请提交反馈以便添加支持"
+
+#: apps/openhouse-installer/ui.cpp:578
+msgid "Report on GitHub##"
+msgstr "在 GitHub 上反馈##"
+
+#: apps/openhouse-installer/ui.cpp:717
+msgid "couldn't read the firmware version from the selected board package"
+msgstr "无法从所选包中读取固件版本"
+
+#: apps/openhouse-installer/ui.cpp:721
+msgid "firmware written; no device identity available to verify the receiver after restart"
+msgstr "固件已写入；重启后没有设备标识可用于验证接收器"
+
+#: apps/openhouse-installer/ui.cpp:730
+#: apps/openhouse-installer/ui.cpp:1735
+#: apps/openhouse-installer/ui.cpp:2126
+msgid "Verifying"
+msgstr "正在验证"
+
+#: apps/openhouse-installer/ui.cpp:744
+#, c-format
+msgid "%s is working (firmware %04X)"
+msgstr "%s 工作正常（固件 %04X）"
+
+#: apps/openhouse-installer/ui.cpp:746
+#: apps/openhouse-installer/ui.cpp:1566
+#: apps/openhouse-installer/ui.cpp:2132
+#: apps/openhouse-installer/ui.cpp:2579
+msgid "Done"
+msgstr "完成"
+
+#: apps/openhouse-installer/ui.cpp:752
+msgid "the dongle showed up with an unexpected state or didn't answer, replug it and try again"
+msgstr "接收器出现了异常状态或没有响应，请重新插拔后重试"
+
+#: apps/openhouse-installer/ui.cpp:753
+msgid "the flashed dongle didn't show up after flashing, replug it and try again"
+msgstr "刷写后的接收器没有出现，请重新插拔后重试"
+
+#: apps/openhouse-installer/ui.cpp:940
+#: apps/openhouse-installer/ui.cpp:1767
+#: apps/openhouse-installer/ui.cpp:2271
+#: apps/openhouse-installer/ui.cpp:2308
+msgid "< Home"
+msgstr "< 主页"
+
+#: apps/openhouse-installer/ui.cpp:940
+#: apps/openhouse-installer/ui.cpp:947
+msgid "< Back"
+msgstr "< 返回"
+
+#: apps/openhouse-installer/ui.cpp:956
+msgid "openhouse installer"
+msgstr "openhouse 安装程序"
+
+#: apps/openhouse-installer/ui.cpp:1001
+#, c-format
+msgid "Installer v%s"
+msgstr "安装程序 v%s"
+
+#: apps/openhouse-installer/ui.cpp:1019
+#: apps/openhouse-installer/ui.cpp:1308
+#: apps/openhouse-installer/ui.cpp:1479
+#: apps/openhouse-installer/ui.cpp:1643
+msgid "SteamVR not found"
+msgstr "未找到 SteamVR"
+
+#: apps/openhouse-installer/ui.cpp:1021
+msgid "SteamVR's lighthouse driver not found"
+msgstr "未找到 SteamVR 的 Lighthouse 驱动"
+
+#: apps/openhouse-installer/ui.cpp:1023
+msgid "Installed: openhouse (1.0.3 or older)"
+msgstr "已安装：openhouse（1.0.3 或更早版本）"
+
+#: apps/openhouse-installer/ui.cpp:1024
+#, c-format
+msgid "Installed: openhouse v%s"
+msgstr "已安装：openhouse v%s"
+
+#: apps/openhouse-installer/ui.cpp:1026
+msgid "Installed: SteamVR's own driver"
+msgstr "已安装：SteamVR 自带驱动"
+
+#: apps/openhouse-installer/ui.cpp:1028
+#: apps/openhouse-installer/ui.cpp:1309
+#: apps/openhouse-installer/ui.cpp:1480
+#: apps/openhouse-installer/ui.cpp:1644
+msgid "Choose SteamVR folder"
+msgstr "选择 SteamVR 文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1028
+msgid "Change SteamVR folder"
+msgstr "更改 SteamVR 文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1036
+msgid "SteamVR: Flatpak (not fully tested)"
+msgstr "SteamVR：Flatpak（未经充分测试）"
+
+#: apps/openhouse-installer/ui.cpp:1044
+msgid "SteamVR: ..."
+msgstr "SteamVR：..."
+
+#: apps/openhouse-installer/ui.cpp:1058
+#: apps/openhouse-installer/ui.cpp:1064
+msgid "SteamVR folder"
+msgstr "SteamVR 文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1066
+msgid "SteamVR not found. Pick its folder"
+msgstr "未找到 SteamVR。请选择其文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1068
+msgid "Usually Steam/steamapps/common/SteamVR"
+msgstr "通常为 Steam/steamapps/common/SteamVR"
+
+#: apps/openhouse-installer/ui.cpp:1070
+msgid "Flatpak Steam isn't fully tested"
+msgstr "Flatpak 版 Steam 未经充分测试"
+
+#: apps/openhouse-installer/ui.cpp:1076
+msgid "Browse..."
+msgstr "浏览..."
+
+#: apps/openhouse-installer/ui.cpp:1077
+msgid "Choose the SteamVR folder"
+msgstr "选择 SteamVR 文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1082
+msgid "Use this folder"
+msgstr "使用此文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1094
+msgid "That isn't a SteamVR folder"
+msgstr "这不是 SteamVR 文件夹"
+
+#: apps/openhouse-installer/ui.cpp:1098
+msgid "Not now"
+msgstr "暂不"
+
+#: apps/openhouse-installer/ui.cpp:1109
+msgid "Device access isn't set up"
+msgstr "尚未配置设备访问权限"
+
+#: apps/openhouse-installer/ui.cpp:1111
+msgid "Setting up..."
+msgstr "正在配置..."
+
+#: apps/openhouse-installer/ui.cpp:1111
+msgid "Set up device access"
+msgstr "配置设备访问权限"
+
+#: apps/openhouse-installer/ui.cpp:1137
+#: apps/openhouse-installer/ui.cpp:1149
+msgid "Couldn't close them, close them manually"
+msgstr "无法关闭它们，请手动关闭"
+
+#: apps/openhouse-installer/ui.cpp:1144
+#, c-format
+msgid "Close these first: %s"
+msgstr "请先关闭这些程序：%s"
+
+#: apps/openhouse-installer/ui.cpp:1147
+msgid "Closing..."
+msgstr "正在关闭..."
+
+#: apps/openhouse-installer/ui.cpp:1147
+msgid "Close them"
+msgstr "关闭它们"
+
+#: apps/openhouse-installer/ui.cpp:1194
+msgid "What would you like to do?"
+msgstr "你想做什么？"
+
+#: apps/openhouse-installer/ui.cpp:1207
+msgid "SteamVR replaced the openhouse driver"
+msgstr "SteamVR 替换了 openhouse 驱动"
+
+#: apps/openhouse-installer/ui.cpp:1208
+#, c-format
+msgid "Installs openhouse v%s to SteamVR"
+msgstr "将 openhouse v%s 安装到 SteamVR"
+
+#: apps/openhouse-installer/ui.cpp:1209
+#, c-format
+msgid "Updates openhouse to v%s"
+msgstr "将 openhouse 更新到 v%s"
+
+#: apps/openhouse-installer/ui.cpp:1209
+#, c-format
+msgid "Installs openhouse v%s again"
+msgstr "再次安装 openhouse v%s"
+
+#: apps/openhouse-installer/ui.cpp:1211
+msgid "Dongles and their devices"
+msgstr "接收器及其设备"
+
+#: apps/openhouse-installer/ui.cpp:1213
+#: apps/openhouse-installer/ui.cpp:1268
+msgid "Repair Driver"
+msgstr "修复驱动"
+
+#: apps/openhouse-installer/ui.cpp:1215
+#: apps/openhouse-installer/ui.cpp:1268
+msgid "Update Driver"
+msgstr "更新驱动"
+
+#: apps/openhouse-installer/ui.cpp:1215
+msgctxt "home tile"
+msgid "Reinstall Driver"
+msgstr "重新安装驱动"
+
+#: apps/openhouse-installer/ui.cpp:1215
+#: apps/openhouse-installer/ui.cpp:1268
+msgid "Install Driver"
+msgstr "安装驱动"
+
+#: apps/openhouse-installer/ui.cpp:1218
+msgctxt "home tile"
+msgid "Uninstall Driver"
+msgstr "卸载驱动"
+
+#: apps/openhouse-installer/ui.cpp:1219
+msgid "Cleans up what's left of openhouse"
+msgstr "清理 openhouse 的残留"
+
+#: apps/openhouse-installer/ui.cpp:1219
+msgid "Puts the SteamVR Lighthouse driver back"
+msgstr "恢复 SteamVR 的 Lighthouse 驱动"
+
+#: apps/openhouse-installer/ui.cpp:1219
+#: apps/openhouse-installer/ui.cpp:1338
+msgid "openhouse isn't installed"
+msgstr "未安装 openhouse"
+
+#: apps/openhouse-installer/ui.cpp:1220
+#: apps/openhouse-installer/ui.cpp:1241
+msgid "Tools"
+msgstr "工具"
+
+#: apps/openhouse-installer/ui.cpp:1220
+msgid "Dongle manager and device converter"
+msgstr "接收器管理器与设备转换器"
+
+#: apps/openhouse-installer/ui.cpp:1221
+msgctxt "home tile"
+msgid "Install or Update Firmware"
+msgstr "安装或更新固件"
+
+#: apps/openhouse-installer/ui.cpp:1221
+msgid "For base stations, dongles, trackers and controllers"
+msgstr "适用于基站、接收器、追踪器和控制器"
+
+#: apps/openhouse-installer/ui.cpp:1222
+#: apps/openhouse-installer/ui.cpp:1614
+msgid "Restore Firmware"
+msgstr "恢复固件"
+
+#: apps/openhouse-installer/ui.cpp:1222
+msgid "Puts the original firmware back"
+msgstr "恢复原始固件"
+
+#: apps/openhouse-installer/ui.cpp:1223
+#: apps/openhouse-installer/ui.cpp:2489
+msgid "Update Dongles"
+msgstr "更新接收器"
+
+#: apps/openhouse-installer/ui.cpp:1248
+msgid "Dongle Manager"
+msgstr "接收器管理器"
+
+#: apps/openhouse-installer/ui.cpp:1248
+msgid "Pair devices and see your Doorman dongles"
+msgstr "配对设备并查看你的 Doorman 接收器"
+
+#: apps/openhouse-installer/ui.cpp:1249
+#: apps/openhouse-installer/ui.cpp:1476
+msgid "Device Type"
+msgstr "设备类型"
+
+#: apps/openhouse-installer/ui.cpp:1249
+msgid "Convert your devices into trackers and vice versa"
+msgstr "将设备转换为追踪器，反之亦然"
+
+#: apps/openhouse-installer/ui.cpp:1267
+msgid "Install"
+msgstr "安装"
+
+#: apps/openhouse-installer/ui.cpp:1267
+msgid "Repair"
+msgstr "修复"
+
+#: apps/openhouse-installer/ui.cpp:1268
+msgid "Reinstall Driver"
+msgstr "重新安装驱动"
+
+#: apps/openhouse-installer/ui.cpp:1269
+msgid "Installing openhouse..."
+msgstr "正在安装 openhouse..."
+
+#: apps/openhouse-installer/ui.cpp:1269
+msgid "Updating openhouse..."
+msgstr "正在更新 openhouse..."
+
+#: apps/openhouse-installer/ui.cpp:1269
+msgid "Reinstalling openhouse..."
+msgstr "正在重新安装 openhouse..."
+
+#: apps/openhouse-installer/ui.cpp:1270
+msgid "Repairing openhouse..."
+msgstr "正在修复 openhouse..."
+
+#: apps/openhouse-installer/ui.cpp:1271
+msgid "openhouse has been installed"
+msgstr "openhouse 已安装"
+
+#: apps/openhouse-installer/ui.cpp:1271
+msgid "openhouse has been updated"
+msgstr "openhouse 已更新"
+
+#: apps/openhouse-installer/ui.cpp:1272
+msgid "openhouse has been reinstalled"
+msgstr "openhouse 已重新安装"
+
+#: apps/openhouse-installer/ui.cpp:1272
+msgid "openhouse has been repaired"
+msgstr "openhouse 已修复"
+
+#: apps/openhouse-installer/ui.cpp:1273
+msgid "Install failed"
+msgstr "安装失败"
+
+#: apps/openhouse-installer/ui.cpp:1273
+#: apps/openhouse-installer/ui.cpp:1441
+#: apps/openhouse-installer/ui.cpp:2723
+msgid "Update failed"
+msgstr "更新失败"
+
+#: apps/openhouse-installer/ui.cpp:1273
+msgid "Reinstall failed"
+msgstr "重新安装失败"
+
+#: apps/openhouse-installer/ui.cpp:1273
+msgid "Repair failed"
+msgstr "修复失败"
+
+#: apps/openhouse-installer/ui.cpp:1277
+msgid "Uninstall Driver"
+msgstr "卸载驱动"
+
+#: apps/openhouse-installer/ui.cpp:1285
+msgid "openhouse has been uninstalled"
+msgstr "openhouse 已卸载"
+
+#: apps/openhouse-installer/ui.cpp:1289
+msgid "You can start SteamVR again"
+msgstr "现在可以重启 SteamVR 了"
+
+#: apps/openhouse-installer/ui.cpp:1291
+msgid "You can start SteamVR or Monado again"
+msgstr "现在可以重启 SteamVR 或 Monado 了"
+
+#: apps/openhouse-installer/ui.cpp:1296
+msgid "Uninstall failed"
+msgstr "卸载失败"
+
+#: apps/openhouse-installer/ui.cpp:1304
+msgid "Uninstalling openhouse..."
+msgstr "正在卸载 openhouse..."
+
+#: apps/openhouse-installer/ui.cpp:1315
+msgid "Driver not found next to the installer. Extract the whole package first"
+msgstr "安装程序旁边没有驱动。请先解压完整的压缩包"
+
+#: apps/openhouse-installer/ui.cpp:1319
+msgid "1.0.3 or older"
+msgstr "1.0.3 或更早"
+
+#: apps/openhouse-installer/ui.cpp:1320
+#, c-format
+msgid "SteamVR replaced the openhouse driver. Puts openhouse v%s back"
+msgstr "SteamVR 替换了 openhouse 驱动。恢复 openhouse v%s"
+
+#: apps/openhouse-installer/ui.cpp:1321
+#, c-format
+msgid "Updates openhouse %s to v%s"
+msgstr "将 openhouse %s 更新到 v%s"
+
+#: apps/openhouse-installer/ui.cpp:1322
+#, c-format
+msgid "openhouse %s is installed. Reinstalls v%s"
+msgstr "已安装 openhouse %s。重新安装 v%s"
+
+#: apps/openhouse-installer/ui.cpp:1323
+#, c-format
+msgid "Installs openhouse v%s"
+msgstr "安装 openhouse v%s"
+
+#: apps/openhouse-installer/ui.cpp:1325
+msgid "Flatpak Steam isn't fully tested and may cause problems"
+msgstr "Flatpak 版 Steam 未经充分测试，可能会出现问题"
+
+#: apps/openhouse-installer/ui.cpp:1329
+msgid "Update check with Envision"
+msgstr "通过 Envision 检查更新"
+
+#: apps/openhouse-installer/ui.cpp:1331
+msgid "Envision plugin"
+msgstr "Envision 插件"
+
+#: apps/openhouse-installer/ui.cpp:1332
+msgid "Update check with systemd"
+msgstr "通过 systemd 检查更新"
+
+#: apps/openhouse-installer/ui.cpp:1334
+msgid "Monado / WiVRn"
+msgstr "Monado / WiVRn"
+
+#: apps/openhouse-installer/ui.cpp:1337
+msgid "SteamVR replaced the openhouse driver. Cleans up what's left of openhouse"
+msgstr "SteamVR 替换了 openhouse 驱动。清理 openhouse 的残留"
+
+#: apps/openhouse-installer/ui.cpp:1407
+msgid "Your Doorman Dongle needs to be updated!"
+msgstr "你的 Doorman 接收器 需要更新！"
+
+#: apps/openhouse-installer/ui.cpp:1407
+msgid "Your Doorman Dongles need to be updated!"
+msgstr "你的 Doorman 接收器 需要更新！"
+
+#: apps/openhouse-installer/ui.cpp:1428
+msgid "Update openhouse"
+msgstr "更新 openhouse"
+
+#: apps/openhouse-installer/ui.cpp:1434
+msgid "Couldn't start the new installer"
+msgstr "无法启动新的安装程序"
+
+#: apps/openhouse-installer/ui.cpp:1444
+msgid "Try again"
+msgstr "重试"
+
+#: apps/openhouse-installer/ui.cpp:1446
+msgid "Open releases page"
+msgstr "打开发布页面"
+
+#: apps/openhouse-installer/ui.cpp:1451
+msgid "Starting"
+msgstr "正在启动"
+
+#: apps/openhouse-installer/ui.cpp:1458
+msgid "Only if your devices already run Doorman radio firmware and are paired to a Doorman dongle"
+msgstr "仅当你的设备已运行 Doorman 射频固件并与 Doorman 接收器配对时才可用"
+
+#: apps/openhouse-installer/ui.cpp:1462
+msgid "Install or Update Firmware"
+msgstr "安装或更新固件"
+
+#: apps/openhouse-installer/ui.cpp:1464
+#: apps/openhouse-installer/ui.cpp:1580
+msgid "What do you want to flash?"
+msgstr "你想刷写什么？"
+
+#: apps/openhouse-installer/ui.cpp:1465
+#: apps/openhouse-installer/ui.cpp:1617
+msgid "1.0 Base Stations"
+msgstr "1.0 基站"
+
+#: apps/openhouse-installer/ui.cpp:1465
+msgid "Flashes lhbs to your 1.0 base stations"
+msgstr "将 lhbs 刷写到你的 1.0 基站"
+
+#: apps/openhouse-installer/ui.cpp:1466
+msgid "Doorman"
+msgstr "Doorman"
+
+#: apps/openhouse-installer/ui.cpp:1466
+msgid "Flashes your dongle or your devices"
+msgstr "刷写你的接收器或设备"
+
+#: apps/openhouse-installer/ui.cpp:1477
+msgid "Plug the device in with a USB cable."
+msgstr "用 USB 线连接设备"
+
+#: apps/openhouse-installer/ui.cpp:1505
+msgid "can't tell from its config"
+msgstr "无法从其配置判断"
+
+#: apps/openhouse-installer/ui.cpp:1507
+#, c-format
+msgid "couldn't read its config: %s"
+msgstr "无法读取其配置：%s"
+
+#: apps/openhouse-installer/ui.cpp:1518
+#: apps/openhouse-installer/ui.cpp:2316
+#: apps/openhouse-installer/ui.cpp:2423
+msgid "Waiting for devices..."
+msgstr "正在等待设备..."
+
+#: apps/openhouse-installer/ui.cpp:1530
+msgid "Reading..."
+msgstr "正在读取..."
+
+#: apps/openhouse-installer/ui.cpp:1536
+msgid "Make it a tracker"
+msgstr "转换为追踪器"
+
+#: apps/openhouse-installer/ui.cpp:1536
+msgid "Make it a controller"
+msgstr "转换为控制器"
+
+#: apps/openhouse-installer/ui.cpp:1553
+msgid "(headset, not changed here)"
+msgstr "（头显，此处不改动）"
+
+#: apps/openhouse-installer/ui.cpp:1563
+msgid "Working"
+msgstr "处理中"
+
+#: apps/openhouse-installer/ui.cpp:1566
+#, c-format
+msgid "%s. Unplug it and turn it on."
+msgstr "%s,请拔下并开启它"
+
+#: apps/openhouse-installer/ui.cpp:1570
+#, c-format
+msgid "Configs are backed up to %s before they're changed."
+msgstr "修改前的配置已备份到 %s。"
+
+#: apps/openhouse-installer/ui.cpp:1576
+msgid "Doorman Firmware"
+msgstr "Doorman 固件"
+
+#: apps/openhouse-installer/ui.cpp:1578
+msgid "Flash the dongle first, then your devices"
+msgstr "先刷写接收器，再刷写设备"
+
+#: apps/openhouse-installer/ui.cpp:1581
+msgid "Flashes the Doorman firmware to your dongle"
+msgstr "将 Doorman 固件刷写到你的接收器"
+
+#: apps/openhouse-installer/ui.cpp:1582
+#: apps/openhouse-installer/ui.cpp:1590
+#: apps/openhouse-installer/ui.cpp:1618
+msgid "Trackers & Controllers"
+msgstr "追踪器与控制器"
+
+#: apps/openhouse-installer/ui.cpp:1582
+msgid "Flashes the Doorman radio firmware to your devices"
+msgstr "将 Doorman 射频固件刷写到你的设备"
+
+#: apps/openhouse-installer/ui.cpp:1592
+#: apps/openhouse-installer/ui.cpp:1604
+msgid "How are your devices connected?"
+msgstr "你的设备是怎么连接的？"
+
+#: apps/openhouse-installer/ui.cpp:1593
+#: apps/openhouse-installer/ui.cpp:1605
+msgid "Wired"
+msgstr "有线"
+
+#: apps/openhouse-installer/ui.cpp:1593
+#: apps/openhouse-installer/ui.cpp:1605
+msgid "Plug the device in with a USB cable"
+msgstr "用 USB 线连接设备"
+
+#: apps/openhouse-installer/ui.cpp:1593
+#: apps/openhouse-installer/ui.cpp:1605
+#: apps/openhouse-installer/ui.cpp:1891
+msgid "Recommended"
+msgstr "推荐"
+
+#: apps/openhouse-installer/ui.cpp:1602
+#: apps/openhouse-installer/ui.cpp:2279
+msgid "Restore Tracker/Controller Radio Firmware"
+msgstr "恢复追踪器/控制器射频固件"
+
+#: apps/openhouse-installer/ui.cpp:1616
+msgid "What do you want to restore?"
+msgstr "你想恢复什么？"
+
+#: apps/openhouse-installer/ui.cpp:1617
+msgid "Puts Valve's base station firmware back"
+msgstr "恢复 Valve 的基站固件"
+
+#: apps/openhouse-installer/ui.cpp:1618
+msgid "Puts the original radio firmware back"
+msgstr "恢复原始射频固件"
+
+#: apps/openhouse-installer/ui.cpp:1619
+#: apps/openhouse-installer/ui.cpp:1895
+msgid "Valve Index"
+msgstr "Valve Index"
+
+#: apps/openhouse-installer/ui.cpp:1619
+msgid "Puts SteamVR's radio firmware back"
+msgstr "恢复 SteamVR 的射频固件"
+
+#: apps/openhouse-installer/ui.cpp:1630
+msgid "Restore 1.0 Base Station Firmware"
+msgstr "恢复 1.0 基站固件"
+
+#: apps/openhouse-installer/ui.cpp:1630
+msgid "Flash 1.0 Lighthouse (lhbs) Firmware"
+msgstr "刷写 1.0 Lighthouse (lhbs) 固件"
+
+#: apps/openhouse-installer/ui.cpp:1633
+#: apps/openhouse-installer/ui.cpp:2269
+#: apps/openhouse-installer/ui.cpp:2306
+#: apps/openhouse-installer/ui.cpp:2413
+msgid "Flash Again"
+msgstr "再次刷写"
+
+#: apps/openhouse-installer/ui.cpp:1638
+msgid "ONLY for Lighthouse 1.0 base stations!"
+msgstr "仅供 Lighthouse 1.0 基站使用！"
+
+#: apps/openhouse-installer/ui.cpp:1639
+msgid ""
+"This firmware is only for 1.0 base stations (the ones that came with the original HTC Vive).\n"
+"It WILL BRICK 2.0 base stations!"
+msgstr "此固件仅适用于 1.0 基站（随初代 HTC Vive 附带的那些）。\n它会让 2.0 基站变砖！"
+
+#: apps/openhouse-installer/ui.cpp:1643
+msgid "SteamVR's base station firmware not found"
+msgstr "未找到 SteamVR 的基站固件"
+
+#: apps/openhouse-installer/ui.cpp:1648
+msgid "lhbs firmware not found in the firmwares folder"
+msgstr "在 firmwares 文件夹中未找到 lhbs 固件"
+
+#: apps/openhouse-installer/ui.cpp:1652
+msgid "This is a Lighthouse 1.0 base station"
+msgstr "这是 Lighthouse 1.0 基站"
+
+#: apps/openhouse-installer/ui.cpp:1654
+#: apps/openhouse-installer/ui.cpp:1979
+#: apps/openhouse-installer/ui.cpp:2179
+#: apps/openhouse-installer/ui.cpp:2766
+msgid "Continue"
+msgstr "继续"
+
+#: apps/openhouse-installer/ui.cpp:1657
+#, c-format
+msgid "couldn't read %s"
+msgstr "无法读取 %s"
+
+#: apps/openhouse-installer/ui.cpp:1678
+#: apps/openhouse-installer/ui.cpp:1725
+msgid "Unplug the base station's power cable"
+msgstr "拔下基站的电源线"
+
+#: apps/openhouse-installer/ui.cpp:1679
+msgid "Hold the button on the back"
+msgstr "按住背面的按钮"
+
+#: apps/openhouse-installer/ui.cpp:1680
+msgid "Plug the micro-USB cable to your PC, then plug the power cable and let go of the button"
+msgstr "用 micro-USB 线接到电脑，然后插上电源线并松开按钮"
+
+#: apps/openhouse-installer/ui.cpp:1682
+#: apps/openhouse-installer/ui.cpp:1746
+msgid "Waiting for the base station..."
+msgstr "正在等待基站..."
+
+#: apps/openhouse-installer/ui.cpp:1686
+#, c-format
+msgid "Base station found (%s)"
+msgstr "已找到基站（%s）"
+
+#: apps/openhouse-installer/ui.cpp:1687
+#, c-format
+msgid "Firmware: %s"
+msgstr "固件：%s"
+
+#: apps/openhouse-installer/ui.cpp:1689
+#: apps/openhouse-installer/ui.cpp:2349
+#: apps/openhouse-installer/ui.cpp:2462
+msgid "Flash"
+msgstr "刷写"
+
+#: apps/openhouse-installer/ui.cpp:1703
+msgid "Writing"
+msgstr "正在写入"
+
+#: apps/openhouse-installer/ui.cpp:1724
+msgid "Verifying:"
+msgstr "正在验证："
+
+#: apps/openhouse-installer/ui.cpp:1726
+msgid "Hold the button again and plug the power cable back in"
+msgstr "再次按住按钮并重新插上电源线"
+
+#: apps/openhouse-installer/ui.cpp:1740
+msgid "verification failed, try again"
+msgstr "验证失败，请重试"
+
+#: apps/openhouse-installer/ui.cpp:1746
+msgid "Waiting for it to be unplugged..."
+msgstr "正在等待设备被拔下..."
+
+#: apps/openhouse-installer/ui.cpp:1759
+msgid "This firmware is already installed"
+msgstr "此固件已安装"
+
+#: apps/openhouse-installer/ui.cpp:1759
+msgid "Stock firmware has been restored"
+msgstr "已恢复原厂固件"
+
+#: apps/openhouse-installer/ui.cpp:1759
+msgid "lhbs has been installed"
+msgstr "lhbs 已安装"
+
+#: apps/openhouse-installer/ui.cpp:1761
+msgid "Unplug the USB cable and power cycle the base station"
+msgstr "拔下 USB 线并重新给基站接上电源"
+
+#: apps/openhouse-installer/ui.cpp:1829
+msgid "selected board not found"
+msgstr "未找到所选板卡"
+
+#: apps/openhouse-installer/ui.cpp:1832
+msgid "Entering DFU bootloader"
+msgstr "正在进入 DFU bootloader"
+
+#: apps/openhouse-installer/ui.cpp:1846
+#: apps/openhouse-installer/ui.cpp:2066
+msgid "this board has no packaged Nordic DFU firmware variant"
+msgstr "此板卡没有随附的 Nordic DFU 固件版本"
+
+#: apps/openhouse-installer/ui.cpp:1848
+#: apps/openhouse-installer/ui.cpp:2073
+#: apps/openhouse-installer/ui.cpp:2214
+msgid "firmware not found in the firmwares folder"
+msgstr "在 firmwares 文件夹中未找到固件"
+
+#: apps/openhouse-installer/ui.cpp:1852
+#: apps/openhouse-installer/ui.cpp:2078
+msgid "this firmware isn't built for this bootloader"
+msgstr "此固件不是为此 bootloader 构建的"
+
+#: apps/openhouse-installer/ui.cpp:1854
+#: apps/openhouse-installer/ui.cpp:1872
+#: apps/openhouse-installer/ui.cpp:2061
+#: apps/openhouse-installer/ui.cpp:2081
+msgid "Flashing"
+msgstr "正在刷写"
+
+#: apps/openhouse-installer/ui.cpp:1877
+msgid "couldn't find the receiver in its bootloader. Flash again and pick its board and port"
+msgstr "在其 bootloader 中未找到接收器。请再次刷写并选择其板卡和端口"
+
+#: apps/openhouse-installer/ui.cpp:1882
+msgid "Dongle Firmware"
+msgstr "接收器固件"
+
+#: apps/openhouse-installer/ui.cpp:1886
+msgid "Which dongle do you have?"
+msgstr "你使用的是哪种接收器？"
+
+#: apps/openhouse-installer/ui.cpp:1891
+msgid "Holyiot 21017"
+msgstr "Holyiot 21017"
+
+#: apps/openhouse-installer/ui.cpp:1891
+#: apps/openhouse-installer/ui.cpp:1892
+msgid "Nordic bootloader"
+msgstr "Nordic bootloader"
+
+#: apps/openhouse-installer/ui.cpp:1892
+msgid "Nordic PCA10059 Dongle"
+msgstr "Nordic PCA10059 接收器"
+
+#: apps/openhouse-installer/ui.cpp:1893
+msgid "ProMicro nRF52840"
+msgstr "ProMicro nRF52840"
+
+#: apps/openhouse-installer/ui.cpp:1893
+msgid "Adafruit bootloader. Soldering an antenna to the board is highly recommended"
+msgstr "Adafruit bootloader。强烈建议在板子上焊接天线"
+
+#: apps/openhouse-installer/ui.cpp:1894
+msgid "It needs to be put into DFU mode by opening the dongle and shorting two pins"
+msgstr "需要通过拆开接收器外壳并短接两个引脚来进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:1895
+msgid "The headset's own radio. Index only"
+msgstr "头显自带的射频模块。仅限 Index"
+
+#: apps/openhouse-installer/ui.cpp:1896
+#: apps/openhouse-installer/ui.cpp:1915
+msgid "Other Dongles"
+msgstr "其他接收器"
+
+#: apps/openhouse-installer/ui.cpp:1896
+msgid "Generic and community-added dongles for nRF52840 and nRF52833. Not all dongles are tested"
+msgstr "适用于 nRF52840 和 nRF52833 的通用及社区添加的接收器。并非所有接收器都经过测试"
+
+#: apps/openhouse-installer/ui.cpp:1940
+msgid "Chip"
+msgstr "芯片"
+
+#: apps/openhouse-installer/ui.cpp:1940
+msgid "Bootloader"
+msgstr "Bootloader"
+
+#: apps/openhouse-installer/ui.cpp:1940
+msgid "Layout"
+msgstr "布局"
+
+#: apps/openhouse-installer/ui.cpp:1940
+msgid "Note"
+msgstr "备注"
+
+#: apps/openhouse-installer/ui.cpp:1960
+msgid "Adafruit (UF2)"
+msgstr "Adafruit (UF2)"
+
+#: apps/openhouse-installer/ui.cpp:1960
+msgid "Nordic DFU"
+msgstr "Nordic DFU"
+
+#: apps/openhouse-installer/ui.cpp:1973
+msgid "ONLY for the Valve Index!"
+msgstr "仅供 Valve Index 使用！"
+
+#: apps/openhouse-installer/ui.cpp:1974
+msgid ""
+"It can brick any headset other than the Valve Index.\n"
+"Do not use it if you are not certain you want to flash your Index, or if you use a wired headset other than the Index!"
+msgstr "它会让 Valve Index 以外的任何头显变砖。\n如果你不确定要刷写 Index，或使用的是 Index 以外的有线头显，请勿使用！"
+
+#: apps/openhouse-installer/ui.cpp:1977
+msgid "I understand, this is a Valve Index"
+msgstr "我明白，它就是 Valve Index"
+
+#: apps/openhouse-installer/ui.cpp:1999
+msgid "Plug the headset in and close SteamVR"
+msgstr "连接头显并关闭 SteamVR"
+
+#: apps/openhouse-installer/ui.cpp:1999
+msgid "Plug the dongle in"
+msgstr "插上接收器"
+
+#: apps/openhouse-installer/ui.cpp:2000
+msgid "The radio running Doorman gets SteamVR's firmware back"
+msgstr "运行 Doorman 的射频模块将恢复为 SteamVR 固件"
+
+#: apps/openhouse-installer/ui.cpp:2001
+msgid "One of the headset's two radios gets Doorman, the other stays with SteamVR"
+msgstr "头显的两个射频模块之一将运行 Doorman，另一个保留 SteamVR"
+
+#: apps/openhouse-installer/ui.cpp:2002
+msgid "If it doesn't show up, open the dongle and briefly short pads 1 and 5 to put it in DFU mode"
+msgstr "如果没有出现，请拆开接收器外壳并短暂短接焊盘 1 和 5 以进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:2003
+msgid "If it doesn't show up, bring a magnet close to the dongle's LED window to put it in DFU mode"
+msgstr "如果没有出现，请将磁铁靠近接收器的 LED 以进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:2004
+msgid "If it doesn't show up, short the RST and GND pins twice to put it in DFU mode"
+msgstr "如果没有出现，请短接 RST 和 GND 引脚两次以进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:2005
+msgid "If it doesn't show up, press its RESET button to put it in DFU mode"
+msgstr "如果没有出现，请按下其 RESET 按钮以进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:2006
+msgid "If it doesn't show up, press its RESET button twice to put it in DFU mode"
+msgstr "如果没有出现，请按两次其 RESET 按钮以进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:2020
+msgid "Antenna: optional, but highly recommended"
+msgstr "天线：可选，但强烈推荐"
+
+#: apps/openhouse-installer/ui.cpp:2021
+msgid "Solder a 31.2 mm wire to the end of the board's antenna, at the bottom right"
+msgstr "在板子天线末端（右下方）焊接一根 31.2 mm 的导线"
+
+#: apps/openhouse-installer/ui.cpp:2032
+msgid "Chip side up, USB plug at the bottom"
+msgstr "芯片面朝上，USB 插头朝下"
+
+#: apps/openhouse-installer/ui.cpp:2033
+msgid "Pads 1 and 5 are the first and the last of the row above the chip"
+msgstr "焊盘 1 和 5 是芯片上方那一排的第一个和最后一个"
+
+#: apps/openhouse-installer/ui.cpp:2034
+msgid "Touch them together for a moment with tweezers or a wire"
+msgstr "用镊子或导线将它们短暂接触一下"
+
+#: apps/openhouse-installer/ui.cpp:2036
+msgid "Only the version with the anime character on the board is tested"
+msgstr "仅板子上印有动漫角色的版本经过测试"
+
+#: apps/openhouse-installer/ui.cpp:2041
+msgid "Waiting for the headset..."
+msgstr "正在等待头显..."
+
+#: apps/openhouse-installer/ui.cpp:2041
+msgid "Waiting for the dongle..."
+msgstr "正在等待接收器..."
+
+#: apps/openhouse-installer/ui.cpp:2051
+msgid "UF2 bootloader SoC does not match the selected board; refusing to flash"
+msgstr "UF2 bootloader 的 SoC 与所选板卡不匹配，已停止刷写"
+
+#: apps/openhouse-installer/ui.cpp:2091
+msgid "Only for the Valve Index. Don't use it on any other headset"
+msgstr "仅适用于 Valve Index，请勿用于其他头显"
+
+#: apps/openhouse-installer/ui.cpp:2094
+msgid "You can restore it from Restore Firmware"
+msgstr "你可以通过“恢复固件”还原"
+
+#: apps/openhouse-installer/ui.cpp:2136
+msgid "the radio didn't come back, power cycle the headset"
+msgstr "射频模块没有重新上线，请给头显断电重启"
+
+#: apps/openhouse-installer/ui.cpp:2149
+msgid "Restore SteamVR's radio firmware"
+msgstr "恢复 SteamVR 的射频固件"
+
+#: apps/openhouse-installer/ui.cpp:2154
+#, c-format
+msgid "Valve Index radio %s"
+msgstr "Valve Index 射频模块 %s"
+
+#: apps/openhouse-installer/ui.cpp:2158
+#, c-format
+msgid "Index radio in its bootloader %s"
+msgstr "处于 bootloader 的 Index 射频模块 %s"
+
+#: apps/openhouse-installer/ui.cpp:2159
+#, c-format
+msgid "Restore SteamVR's radio firmware on %s"
+msgstr "在 %s 上恢复 SteamVR 的射频固件"
+
+#: apps/openhouse-installer/ui.cpp:2162
+#: apps/openhouse-installer/ui.cpp:2164
+msgid "Flash the Index?"
+msgstr "刷写 Index？"
+
+#: apps/openhouse-installer/ui.cpp:2167
+msgid "This is only for the Valve Index, not for any other headset."
+msgstr "此操作仅适用于 Valve Index，不适用于其他头显。"
+
+#: apps/openhouse-installer/ui.cpp:2169
+msgid "The radio gets SteamVR's firmware back. If it's interrupted, just do it again. Continue?"
+msgstr "射频模块将恢复为 SteamVR 固件。若中途被打断，重新操作一次即可。是否继续？"
+
+#: apps/openhouse-installer/ui.cpp:2171
+msgid "Don't use it on other headsets: it can brick them"
+msgstr "不要用于其他头显：可能会让它们变砖"
+
+#: apps/openhouse-installer/ui.cpp:2172
+msgid "SteamVR can't turn base stations on and off through the headset afterwards."
+msgstr "之后 SteamVR 将无法通过头显开关基站。"
+
+#: apps/openhouse-installer/ui.cpp:2173
+msgid "If it's interrupted, just flash it again. Continue?"
+msgstr "若中途被打断，重新刷写一次即可。是否继续？"
+
+#: apps/openhouse-installer/ui.cpp:2177
+msgid "I understand, flash my Valve Index"
+msgstr "我明白，刷写我的 Valve Index"
+
+#: apps/openhouse-installer/ui.cpp:2193
+msgid "Nordic DFU bootloader ("
+msgstr "Nordic DFU bootloader（"
+
+#: apps/openhouse-installer/ui.cpp:2198
+#, c-format
+msgid "Reading the SlimeVR receiver on %s..."
+msgstr "正在读取 %s 上的 SlimeVR 接收器..."
+
+#: apps/openhouse-installer/ui.cpp:2203
+#, c-format
+msgid "SlimeVR receiver (%s): put into DFU mode and flash"
+msgstr "SlimeVR 接收器（%s）：置于 DFU 模式并刷写"
+
+#: apps/openhouse-installer/ui.cpp:2228
+msgid "Rebooting into DFU mode"
+msgstr "正在重启进入 DFU 模式"
+
+#: apps/openhouse-installer/ui.cpp:2229
+msgid "couldn't open the dongle, close SteamVR and doorman-dongle-manager"
+msgstr "无法打开接收器，请关闭 SteamVR 和 doorman-dongle-manager"
+
+#: apps/openhouse-installer/ui.cpp:2245
+msgid "the dongle didn't enter DFU mode, press its RESET button and try again"
+msgstr "接收器未进入 DFU 模式，请按下其 RESET 按钮后重试"
+
+#: apps/openhouse-installer/ui.cpp:2246
+msgid "the dongle didn't enter DFU mode, short RST and GND twice and try again"
+msgstr "接收器未进入 DFU 模式，请短接 RST 和 GND 两次后重试"
+
+#: apps/openhouse-installer/ui.cpp:2263
+#: apps/openhouse-installer/ui.cpp:2299
+#: apps/openhouse-installer/ui.cpp:2406
+msgid "Flashed"
+msgstr "已刷写"
+
+#: apps/openhouse-installer/ui.cpp:2279
+msgid "Flash Radio Firmware: Wired"
+msgstr "刷写射频固件：有线"
+
+#: apps/openhouse-installer/ui.cpp:2291
+#: apps/openhouse-installer/ui.cpp:2398
+#, c-format
+msgid "Device %d of %d"
+msgstr "设备 %d / %d"
+
+#: apps/openhouse-installer/ui.cpp:2301
+msgid "Unplug the devices and turn them on"
+msgstr "拔下设备并重新开启"
+
+#: apps/openhouse-installer/ui.cpp:2311
+msgid "Plug your devices in with a USB cable and pick the ones to flash"
+msgstr "用 USB 线连接设备，并选择要刷写的设备"
+
+#: apps/openhouse-installer/ui.cpp:2339
+#: apps/openhouse-installer/ui.cpp:2439
+msgid "(not supported)"
+msgstr "（不支持）"
+
+#: apps/openhouse-installer/ui.cpp:2340
+#: apps/openhouse-installer/ui.cpp:2452
+msgid "(firmware not found)"
+msgstr "（未找到固件）"
+
+#: apps/openhouse-installer/ui.cpp:2347
+msgid "Only one VIVE Tracker 1.0 or VIVE Controller can be plugged in while flashing"
+msgstr "刷写时只能连接一个 VIVE Tracker 1.0 或 VIVE 控制器"
+
+#: apps/openhouse-installer/ui.cpp:2376
+msgid "Restore Radio Firmware: Wireless"
+msgstr "恢复射频固件：无线"
+
+#: apps/openhouse-installer/ui.cpp:2376
+msgid "Flash Radio Firmware: Wireless"
+msgstr "刷写射频固件：无线"
+
+#: apps/openhouse-installer/ui.cpp:2408
+msgid "Turn the devices back on. Pair them to their original dongle again"
+msgstr "重新开启设备，并将它们再次与原接收器配对"
+
+#: apps/openhouse-installer/ui.cpp:2408
+msgid "Turn the devices back on. You can pair them to a Doorman Dongle now"
+msgstr "重新开启设备。现在可以将它们与 Doorman 接收器配对"
+
+#: apps/openhouse-installer/ui.cpp:2418
+msgid "Turn your devices on. They need to be paired to a dongle"
+msgstr "开启你的设备。它们需要与接收器配对"
+
+#: apps/openhouse-installer/ui.cpp:2431
+#, c-format
+msgid "Doorman Dongle %s"
+msgstr "Doorman 接收器 %s"
+
+#: apps/openhouse-installer/ui.cpp:2443
+msgid "Device type..."
+msgstr "设备类型..."
+
+#: apps/openhouse-installer/ui.cpp:2460
+msgid "Pick the device type for each selected device"
+msgstr "为每个选中的设备选择设备类型"
+
+#: apps/openhouse-installer/ui.cpp:2502
+#, c-format
+msgid "Update available (firmware %04X)"
+msgstr "有可用更新（固件 %04X）"
+
+#: apps/openhouse-installer/ui.cpp:2503
+#, c-format
+msgid "Up to date (firmware %04X)"
+msgstr "已是最新（固件 %04X）"
+
+#: apps/openhouse-installer/ui.cpp:2549
+#: apps/openhouse-installer/ui.cpp:2593
+msgid "Firmware not found in the firmwares folder"
+msgstr "在 firmwares 文件夹中未找到固件"
+
+#: apps/openhouse-installer/ui.cpp:2556
+#: apps/openhouse-installer/ui.cpp:2595
+#, c-format
+msgid "Updating, try %d of %d"
+msgstr "正在更新，第 %d 次尝试，共 %d 次"
+
+#: apps/openhouse-installer/ui.cpp:2558
+#, c-format
+msgid "Updating slot %d"
+msgstr "正在更新槽位 %d"
+
+#: apps/openhouse-installer/ui.cpp:2564
+msgid "Updated, turned off"
+msgstr "已更新，已关闭"
+
+#: apps/openhouse-installer/ui.cpp:2565
+msgid "Failed. Connect it with a cable and flash it from Install or Update Firmware"
+msgstr "失败了,请用线缆连接,并从“安装或更新固件”中刷写"
+
+#: apps/openhouse-installer/ui.cpp:2575
+msgid "Updating the radio"
+msgstr "正在更新射频模块"
+
+#: apps/openhouse-installer/ui.cpp:2581
+#: apps/openhouse-installer/ui.cpp:2609
+msgid "it didn't come back with the new firmware"
+msgstr "它没有以新固件重新上线"
+
+#: apps/openhouse-installer/ui.cpp:2584
+msgid "Failed. Power cycle the headset and try again from Install or Update Firmware > Doorman > Valve Index"
+msgstr "失败了,请给头显断电重启,然后从“安装或更新固件 > Doorman > Valve Index”重试"
+
+#: apps/openhouse-installer/ui.cpp:2585
+msgid "the radio wasn't updated"
+msgstr "射频模块未更新"
+
+#: apps/openhouse-installer/ui.cpp:2589
+msgid "Its firmware is too old to update here: use Install or Update Firmware > Doorman"
+msgstr "其固件太旧，无法在此更新：请使用“安装或更新固件 > Doorman”"
+
+#: apps/openhouse-installer/ui.cpp:2590
+#: apps/openhouse-installer/ui.cpp:2593
+#: apps/openhouse-installer/ui.cpp:2615
+msgid "the dongle wasn't updated"
+msgstr "接收器未更新"
+
+#: apps/openhouse-installer/ui.cpp:2603
+msgid "Updating the dongle"
+msgstr "正在更新接收器"
+
+#: apps/openhouse-installer/ui.cpp:2614
+msgid "Failed. Unplug it, plug it back in and try again"
+msgstr "失败了,请拔下后重新插入并重试"
+
+#: apps/openhouse-installer/ui.cpp:2621
+#, c-format
+msgid "Update %s"
+msgstr "更新 %s"
+
+#: apps/openhouse-installer/ui.cpp:2641
+msgid "Turn on every device paired to this dongle"
+msgstr "开启与此接收器配对的所有设备"
+
+#: apps/openhouse-installer/ui.cpp:2642
+msgid "Updated devices are turned off. The dongle is updated last."
+msgstr "已更新的设备会被关闭,接收器最后更新"
+
+#: apps/openhouse-installer/ui.cpp:2689
+msgid "Was off: not updated"
+msgstr "当时处于关闭状态：未更新"
+
+#: apps/openhouse-installer/ui.cpp:2690
+#, c-format
+msgid "Off, needs an update (radio %08X): turn it on"
+msgstr "已关闭，需要更新（射频 %08X）：请开启"
+
+#: apps/openhouse-installer/ui.cpp:2692
+msgid "Off: turn it on"
+msgstr "已关闭：请开启"
+
+#: apps/openhouse-installer/ui.cpp:2695
+msgid "Its firmware isn't in this installer's firmwares folder"
+msgstr "此安装程序的 firmwares 文件夹中没有它的固件"
+
+#: apps/openhouse-installer/ui.cpp:2697
+#, c-format
+msgid "Needs an update (radio %08X)"
+msgstr "需要更新（射频 %08X）"
+
+#: apps/openhouse-installer/ui.cpp:2698
+msgid "Waiting"
+msgstr "等待中"
+
+#: apps/openhouse-installer/ui.cpp:2706
+#, c-format
+msgid "Firmware %04X, updates to %04X"
+msgstr "固件 %04X，将更新到 %04X"
+
+#: apps/openhouse-installer/ui.cpp:2712
+#, c-format
+msgid "Firmware %s, no update in this installer"
+msgstr "固件 %s，此安装程序中没有更新"
+
+#: apps/openhouse-installer/ui.cpp:2722
+msgid "Update finished"
+msgstr "更新完成"
+
+#: apps/openhouse-installer/ui.cpp:2733
+msgid "This dongle's firmware is too old to update here: use Install or Update Firmware > Doorman"
+msgstr "此接收器的固件太旧，无法在此更新：请使用“安装或更新固件 > Doorman”"
+
+#: apps/openhouse-installer/ui.cpp:2740
+msgid "Everything on this dongle is up to date"
+msgstr "此接收器上的所有内容已是最新"
+
+#: apps/openhouse-installer/ui.cpp:2744
+msgid "Looking for devices..."
+msgstr "正在搜索设备..."
+
+#: apps/openhouse-installer/ui.cpp:2745
+#, c-format
+msgid "Nothing to update (%d of %d devices are off)"
+msgstr "没有可更新的内容（%d/%d 台设备已关闭）"
+
+#: apps/openhouse-installer/ui.cpp:2745
+msgid "Nothing to update"
+msgstr "没有可更新的内容"
+
+#: apps/openhouse-installer/ui.cpp:2746
+#, c-format
+msgid "%d device to update is off"
+msgid_plural "%d devices to update are off"
+msgstr[0] "%d 台待更新设备已关闭"
+msgstr[1] "%d 台待更新设备已关闭"
+
+#: apps/openhouse-installer/ui.cpp:2747
+#, c-format
+msgid "%d of %d devices are off"
+msgstr "%d/%d 台设备已关闭"
+
+#: apps/openhouse-installer/ui.cpp:2748
+msgid "The dongle"
+msgstr "接收器"
+
+#: apps/openhouse-installer/ui.cpp:2749
+#, c-format
+msgid "%d device, then the dongle"
+msgid_plural "%d devices, then the dongle"
+msgstr[0] "先更新 %d 台设备，再更新接收器"
+msgstr[1] "先更新 %d 台设备，再更新接收器"
+
+#: apps/openhouse-installer/ui.cpp:2749
+#, c-format
+msgid "%d device"
+msgid_plural "%d devices"
+msgstr[0] "%d 台设备"
+msgstr[1] "%d 台设备"
+
+#: apps/openhouse-installer/ui.cpp:2754
+msgid "Turn all devices on first. One that doesn't reconnect can be updated by cable from the flashing menu"
+msgstr "请先开启所有设备。无法重新连接的设备可以通过刷写菜单用线缆更新"
+
+#: apps/openhouse-installer/ui.cpp:2761
+msgid "Devices that need to be updated are not turned on."
+msgstr "需要更新的设备尚未开启。"
+
+#: apps/openhouse-installer/ui.cpp:2762
+msgid "Some devices are off and their radio versions are unknown."
+msgstr "部分设备已关闭，其射频版本未知。"
+
+#: apps/openhouse-installer/ui.cpp:2763
+msgid "Turn those devices on to update everything together. Continue?"
+msgstr "开启这些设备以便一起更新全部内容。是否继续？"
+
+#~ msgid "the base station refused the update"
+#~ msgstr "基站拒绝了更新"
+
+#~ msgid "Bluetooth error %d"
+#~ msgstr "蓝牙错误 %d"
+
+#~ msgid "this base station's Bluetooth firmware can't do it (needs HTC's)"
+#~ msgstr "此基站的蓝牙固件不支持（需要 HTC 原厂固件）"
+
+#~ msgid "libdbus-1 not found"
+#~ msgstr "找不到 libdbus-1 库"
+
+#~ msgid "no system bus"
+#~ msgstr "无法连接到 D-Bus 系统总线"
+
+#~ msgid "out of memory"
+#~ msgstr "内存不足"
+
+#~ msgid "D-Bus call failed"
+#~ msgstr "D-Bus 调用失败"
+
+#~ msgid "the base station's update service wasn't found"
+#~ msgstr "未找到基站的更新服务"
+
+#~ msgid "no characteristic"
+#~ msgstr "找不到所需的 GATT 特征"
+
+#~ msgid "the base station wasn't found"
+#~ msgstr "未找到基站"
+
+#~ msgid "couldn't read from the base station"
+#~ msgstr "无法从基站读取"
+
+#~ msgid "lost the connection to the base station"
+#~ msgstr "与基站的连接已断开"
+
+#~ msgid "bad version"
+#~ msgstr "固件版本号格式无效"
+
+#~ msgid "How do you want to flash your base stations?"
+#~ msgstr "你想怎样刷写基站？"
+
+#~ msgid "Looking for a Bluetooth adapter..."
+#~ msgstr "正在查找蓝牙适配器..."
+
+#~ msgid "Over your PC's Bluetooth, several at once"
+#~ msgstr "通过电脑的蓝牙，可同时刷写多台"
+
+#~ msgid "Needs a Bluetooth adapter"
+#~ msgstr "需要蓝牙适配器"
+
+#~ msgid "Bluetooth"
+#~ msgstr "蓝牙"
+
+#~ msgid "Plug the base station in with a USB cable"
+#~ msgstr "用 USB 线连接基站"
+
+#~ msgid "No Bluetooth adapter found. Bluetooth needs one that's turned on"
+#~ msgstr "未找到蓝牙适配器。蓝牙方式需要一个已开启的适配器"
+
+#~ msgid "Bluetooth needs a Bluetooth adapter on your PC"
+#~ msgstr "蓝牙方式需要电脑上有蓝牙适配器"
+
+#~ msgid "Restore 1.0 Base Station Firmware: Bluetooth"
+#~ msgstr "恢复 1.0 基站固件：蓝牙"
+
+#~ msgid "Flash 1.0 Lighthouse (lhbs) Firmware: Bluetooth"
+#~ msgstr "刷写 1.0 Lighthouse (lhbs) 固件：蓝牙"
+
+#~ msgid "Keep the base stations powered until they're done"
+#~ msgstr "完成之前请保持基站通电"
+
+#~ msgid "The base stations restart on the new firmware by themselves"
+#~ msgstr "基站会自动以新固件重新启动"
+
+#~ msgid "Turn your 1.0 base stations on. Only 1.0 base stations are listed"
+#~ msgstr "开启你的 1.0 基站。这里只列出 1.0 基站"
+
+#~ msgid "Looking for base stations..."
+#~ msgstr "正在查找基站..."

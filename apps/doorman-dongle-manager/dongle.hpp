@@ -9,6 +9,7 @@
 #pragma once
 #include <cstring>
 #include "common/doorman_boards.hpp"
+#include "lh/session.hpp"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -24,7 +25,28 @@ namespace openhouse::dongle {
 
 constexpr int kSlots = 10;   // the most a dongle has; DongleState::slotCount is what this one has
 constexpr int kHops = 16;
+constexpr int kInterfaces = 5;  // interface 0: commands; slot s streams on interface s % 5 (s % 4 before fw 0x002B)
 constexpr int kHistory = 120;  // samples kept for the graphs (one a second: two minutes)
+
+enum class DiagMode { Passive = 0, Hybrid = 1, RfOnly = 2 };
+
+struct ChannelDiagState {
+  bool active = false;
+  bool hasReport = false;
+  DiagMode mode = DiagMode::Hybrid;
+  double startedAt = 0;
+  double elapsedSec = 0;
+  int lossTicks = 0;
+  int rfPasses = 0;
+  std::array<float, kHops> lossAvg{};
+  std::array<uint8_t, kHops> lossPeak{};
+  std::array<uint16_t, kHops> lossCount{};
+  std::array<uint16_t, kHops> autoDropCount{};
+  std::array<uint16_t, kHops> autoDropSec{};
+  std::vector<uint8_t> rfPeak;
+  std::vector<uint8_t> rfAvg;
+  std::vector<uint8_t> rfBusyPct;
+};
 
 // Timing modes (cmd 0x2D) and repeater dongles (cmds 0x3C-0x3F) are in firmware that answers cmd 0x3F; the
 // worker asks each dongle (DongleState::extras). The dongle starts in timing mode 3 after every reset.
@@ -36,6 +58,12 @@ constexpr int kJoinWindowUs = 700;   // the cycle's join window (protocol.md: pe
 inline bool TimingModeOffered(int mode) { return mode == 1 || mode == kDefaultTimingMode; }
 // A dongle's serial, short: the 8 hex digits after "OHDG-".
 inline std::string ShortSerial(const std::string& s) { return s.rfind("OHDG-", 0) == 0 ? s.substr(5, 8) : s.substr(0, 8); }
+
+// Wireless repeaters report their board ID, but not their SoftDevice layout.
+inline std::string BoardName(int id, bool softdevice = false) {
+  if (const auto* b = lh::doorman_boards::Find(id, softdevice)) return b->display;
+  return id < 0 ? "Unknown board" : "Unknown board (#" + std::to_string(id) + ")";
+}
 
 // What a device on a slot is, as far as anyone knows.
 struct Identity {
@@ -61,6 +89,8 @@ struct SlotState {
   int saturationPercent = -1;                          // answers that left data queued, last 2 s (firmware 0x0028+)
   double deviceDropsPerSec = 0, deviceReplyDropsPerSec = 0;  // dropped in the device's radio (radio fw that reports it)
   uint64_t frames = 0, drops = 0;                      // totals since the dongle started
+  uint32_t radio = 0;        // its radio firmware while it's on ('X'), 0 unknown
+  uint32_t storedRadio = 0;  // what the dongle remembers for it, off too (cmd 0x38, firmware 0x002C+), 0 unknown
   std::deque<float> lossHistory, rssiHistory, kbpsHistory;
 };
 
@@ -71,9 +101,17 @@ struct DongleState {
   // CMD_INFO
   int firmware = 0;          // 0x0004
   bool softdeviceVariant = false, watchdog = false;
-  int board = 0;  // 0 UF2 (Pro Micro), 1 Holyiot 21017, 2 PCA10059, 3 Kuroshin (Nordic DFU), 4 Valve Index HMD radio
+  int board = -1;  // CMD_INFO byte 57, unknown until the first successful read
   int bank = 0;   // 1 A, 2 B: the bank running (0: older firmware, updates through its bootloader)
   int slotCount = 8;  // slots it has (it says so from firmware 0x002A; older ones have 8)
+  void ReadBoardInfo(const std::array<uint8_t, 61>& info) {
+    softdeviceVariant = info[6] != 0;
+    board = info[57];
+    bank = info[59];
+  }
+  const lh::doorman_boards::Board* FirmwareBoard() const {
+    return lh::doorman_boards::FindExact(board, softdeviceVariant);
+  }
   bool NordicDfu() const {   // updates through Nordic's open DFU bootloader (doorman/boards)
     const auto* b = lh::doorman_boards::Find(board, softdeviceVariant);
     return b && std::strcmp(b->bootloader, "nordic_dfu") == 0;
@@ -93,7 +131,24 @@ struct DongleState {
   double pairUntil = 0;  // host time the pairing window closes (estimate)
   // channels
   uint16_t channelMask = 0;
+  uint16_t homeMask = 0xFFFF;
+  bool haveHome = false;
+  // firmware adaptive-hopping tuning (cmd 0x30, fw 0x0034+)
+  bool haveHopTuning = false;
+  lh::DoormanChannelPolicy::HopTuning hopTuning;
   std::array<uint8_t, kHops> hopChannel{}, hopLoss{};
+  // Rolling ~60 s per-channel loss statistics (only counted while active & channel on).
+  std::array<float, kHops> hopLossAvg{};
+  std::array<uint8_t, kHops> hopLossPeak{};
+  std::array<uint16_t, kHops> hopLossCount{};
+  int hopLossSamples = 0;
+  // Firmware adaptive-hopping auto-drop tracking (in-home channels paused by dongle).
+  std::array<uint16_t, kHops> hopAutoDropCount{};
+  std::array<uint16_t, kHops> hopAutoDropSec{};
+  int hopAutoDropTotalEvents = 0;
+  int hopAutoDropNow = 0;
+  // Continuous channel diagnostic (debug mode) session & summary.
+  ChannelDiagState diag;
   uint8_t currentChannel = 0;
   uint32_t joinsHeard = 0;
   // link timing (cmd 0x2D)
@@ -108,9 +163,15 @@ struct DongleState {
   double kBytesPerSec = 0;
   std::array<SlotState, kSlots> slots;
   // last band scan: -dBm per 1 MHz channel from 2400 + scanFirst (255: none)
-  std::vector<uint8_t> scan;
+  std::vector<uint8_t> scan;         // peak -dBm across passes (smallest magnitude = strongest RF)
+  std::vector<uint8_t> scanAvg;      // average -dBm across passes
+  std::vector<uint8_t> scanBusyPct;  // % of passes stronger than -75 dBm (0..100)
   int scanFirst = 0;
   double scanTime = 0;
+  bool scanPeakHold = false;
+  int scanPasses = 0;
+  int scanProgress = 0;              // non-zero while a multi-pass RF scan is running
+  int scanTotal = 0;
   // firmware with timing modes and repeaters (it answers 0x3F), asked again after a reset
   bool extras = false;
   // timing mode (0x2D, read with the link timing above)
@@ -142,6 +203,7 @@ struct DongleState {
   struct AutoRep { std::string serial; int board = -1, firmware = 0, state = -1, hearsMainRssi = 0, heardRssi = 0; };
   std::array<AutoRep, kMaxRepeaters> autoReps{};
   bool autoRepeater = false;           // a repeater on its own (it heard a main with devices); stored role 0
+  bool repeaterEnabled = true;         // repeater mode (0x31): off, it's never a repeater, on its own or by hand
   int satState = -1;                   // repeater: its LED state, 0 looking, 1 standby, 2 relaying, 3 weak
   // main: per slot, over the last second: answers relayed by a repeater, and taken in order
   std::array<double, kSlots> relayRelayedPerSec{}, relayAcceptedPerSec{};
@@ -156,10 +218,10 @@ struct DongleState {
 
 class Dongle {
  public:
-  Dongle(std::string path, std::string serial);
+  Dongle(std::array<std::string, kInterfaces> paths, std::string serial);
   ~Dongle();
   const std::string& Serial() const { return serial_; }
-  const std::string& Path() const { return path_; }
+  const std::string& Path() const { return paths_[0]; }
   bool Alive() const { return alive_; }  // false once unplugged (the manager drops it)
   DongleState Snapshot() const;
 
@@ -172,13 +234,27 @@ class Dongle {
   void Identify(int slot, Done done);           // read its config over the radio for its name
   // Read unnamed devices' configs by itself (off while the driver runs: it names them).
   void SetAutoIdentify(bool on) { autoIdentify_ = on; }
-  void Scan(Done done);                         // RSSI over 2400..2480 MHz (pauses the link ~0.2 s)
+  // RSSI over 2400..2480 MHz (pauses the link ~0.2 s per pass; multi-pass inserts safe gaps when devices are active).
+  void Scan(Done done, int passes = 1);
+  // Continuous channel diagnostics (debug mode): collects unbounded loss/auto-drop and optional RF sweeps.
+  void StartChannelDiag(DiagMode mode);
+  void StopChannelDiag();
+  void ClearChannelDiag();
+  // Allowed hop channel mask (cmd 0x36, fw 0x002F+; at least 5 channels on fw 0x0030+).
+  void SetHome(uint16_t mask, Done done);
+  // Firmware adaptive-hopping thresholds (cmd 0x30, fw 0x0034+, RAM only).
+  void SetHopTuning(const lh::DoormanChannelPolicy::HopTuning& tuning, Done done);
+  void ResetChannelStats();
   void Reset(Done done);
   void EnterBootloader(Done done);              // UF2 drive (firmware update)
   // Writes `image` (built for the bank not running) and restarts into it (lh/dongle_bank.hpp).
   // progress gets 0..1 while it writes; done ends it.
   void BankUpdate(std::vector<uint8_t> image, std::function<void(float)> progress, Done done);
   void ClearCrash(Done done);
+  // Updates a slot's device radio over the air (radio-fw air_update): sends `image`, has the radio check
+  // it and restart into it. done(true, "restarting"): it rejoins on the new radio; done(true, "turnOn"):
+  // its radio has no restart, so the device was turned off and installs when turned on.
+  void UpdateRadio(int slot, std::string image, uint32_t version, std::function<void(float)> progress, Done done);
   void SetNickname(int slot, const std::string& name);
   // Stores the name on the dongle (firmware with names): it goes wherever the dongle goes.
   void SetName(int slot, std::string name, Done done);
@@ -196,17 +272,27 @@ class Dongle {
   // save: also into the dongle's flash now (a page erase halts its radio ~85 ms: set-up only). Without it
   // the mask is in RAM at once and saved by the dongle once nothing is connected.
   void SetRepeaters(uint8_t mask, bool save, Done done);
+  // Repeater mode on or off (0x31, kept on the dongle). Off: never a repeater, and one now goes back to normal.
+  void SetRepeaterMode(bool on, Done done);
+  // A repeater of this main, over the air (cmd 0x43, firmware 0x0035+ on both): its board and running bank, then
+  // the firmware for its other bank, and it restarts into it. image(board, softdevice, bank) gives that firmware.
+  void RepeaterBankUpdate(int satId, std::function<std::vector<uint8_t>(int board, bool softdevice, int bank)> image,
+                          std::function<void(float)> progress, Done done);
 
  private:
   struct Reply { int status = -1; std::array<uint8_t, 61> data{}; };
   void Run();
-  bool Open();
+  bool OpenControl();
+  void OpenNextStream();
   void Close();
   bool Command(uint8_t cmd, const uint8_t* args, size_t n, Reply* reply, int timeoutMs = 300);
+  bool RunOneScanSweep(std::vector<uint8_t>* sweep);
   void ReadPending(int timeoutMs);
   void OnReport(const uint8_t* r, int n);
   void OnFrame(int slot, const uint8_t* f, int n);
   void Poll(double now);
+  void PollDiag(double now);
+  void FinishDiag(double now);
   void PollStats(int slot, double now);
   bool FeatureRead(int slot, uint8_t* data, size_t size);
   void Queue(std::function<void()> action);
@@ -217,8 +303,9 @@ class Dongle {
   void TakeTiming(const uint8_t* d, double now);
   void Note(const std::string& text, bool error);
 
-  const std::string path_, serial_;
-  static constexpr int kInterfaces = 5;   // interface 0: commands; slot s streams on interface s % 5 (s % 4 before fw 0x002B)
+  const std::array<std::string, kInterfaces> paths_;
+  const std::string serial_;
+  int nextStreamToOpen_ = 1;               // sibling interfaces 1..4 opened incrementally after dev0_ is live
   void* dev0_ = nullptr;                   // hid_device*: devs_[0]
   void* devs_[kInterfaces] = {};
   uint8_t seq_ = 0;
@@ -257,6 +344,18 @@ class Dongle {
   int waitSlot_ = -1;
   std::vector<uint8_t> waitReply_;
   bool waitDone_ = false;
+  // an air updater reply being waited for (AirRequest): slot, its op letter, and a check of it
+  int airSlot_ = -1;
+  char airSub_ = 0;
+  std::function<bool(const std::vector<uint8_t>&)> airWant_;
+  std::vector<uint8_t> airReply_;
+  bool airDone_ = false;
+  // One command relayed to repeater satId; its USB-style reply ([cmd][seq][status][data]) or empty after timeout.
+  std::vector<uint8_t> RepeaterCommand(int satId, const std::vector<uint8_t>& inner, double timeout);
+  std::vector<uint8_t> AirRequest(int slot, char sub, const std::string& payload,
+                                  std::function<bool(const std::vector<uint8_t>&)> want = nullptr, int tries = 4);
+  std::array<double, kSlots> radioAskT_{};
+  std::array<int, kSlots> radioTries_{};
   double nextLive_ = 0, nextSlow_ = 0, nextStats_ = 0;
   // timing mode
   std::atomic<int> keepMode_{-2};             // -2: the UI hasn't said yet
@@ -271,6 +370,27 @@ class Dongle {
   struct RepCounters { bool have = false; int running = 0; double t = 0; uint32_t sat[kMaxRepeaters][3]{}; uint32_t slot[kSlots][2]{}; uint32_t me[3]{}; uint32_t heard[kSlots]{}; };
   RepCounters rep_;
   double nextRepeater_ = 0;
+  struct ChannelSample { uint16_t mask = 0; std::array<uint8_t, kHops> loss{}; };
+  std::deque<ChannelSample> chHistory_;
+  uint16_t prevChannelMask_ = 0xFFFF;
+  uint16_t prevHomeMask_ = 0xFFFF;
+  bool havePrevChannelMask_ = false;
+  // Continuous channel diagnostic accumulators (worker-thread only, O(1) memory).
+  static constexpr size_t kScanBins = 81;  // 2400..2480 MHz
+  bool diagActive_ = false;
+  std::atomic<bool> diagStopReq_{false};
+  DiagMode diagMode_ = DiagMode::Hybrid;
+  double diagStart_ = 0, nextDiagRf_ = 0, nextDiagClock_ = 0;
+  int diagLossTicks_ = 0, diagRfPasses_ = 0;
+  std::array<uint64_t, kHops> diagLossSum_{};
+  std::array<uint16_t, kHops> diagLossCount_{};
+  std::array<uint8_t, kHops> diagLossPeak_{};
+  std::array<uint16_t, kHops> diagAutoDropCount_{};
+  std::array<uint16_t, kHops> diagAutoDropSec_{};
+  std::vector<uint8_t> diagRfPeak_;
+  std::array<uint32_t, kScanBins> diagRfSum_{};
+  std::array<uint32_t, kScanBins> diagRfCnt_{};
+  std::array<uint32_t, kScanBins> diagRfBusy_{};
 };
 
 // Every Doorman Dongle plugged in, found again every two seconds.
@@ -282,8 +402,8 @@ class DongleManager {
   const std::vector<std::shared_ptr<Dongle>>& Dongles() const { return dongles_; }
 
  private:
-  struct Found { std::string path, serial; };
-  void Scan();  // background thread: hid_enumerate is slow on Windows (it opens every HID device)
+  struct Found { std::array<std::string, kInterfaces> paths; std::string serial; };
+  void Scan();  // background thread: uses zero-I/O ListHid on Windows via ScanDoormanDongles()
 
   std::vector<std::shared_ptr<Dongle>> dongles_;
   std::mutex foundMutex_;

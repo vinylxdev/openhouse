@@ -21,6 +21,7 @@
 #include <sstream>
 #include <thread>
 
+#include "common/doorman_channel_settings.hpp"
 #include "device_role.hpp"
 #include "device_tracker.hpp"
 #include "index_input.hpp"
@@ -223,6 +224,8 @@ class SessionImpl final : public Session, public InputSinkBase {
         o.firmware = r.firmware; o.radio = r.radio; o.firmwareOld = r.firmwareOld; o.radioOld = r.radioOld;
         o.viaRepeaterPerSec = r.viaRepeaterPerSec; o.viaRepeaterPercent = r.viaRepeaterPercent;
         o.lossAlonePercent = r.lossAlonePercent;
+        o.radioIncompatible = r.radioIncompatible; o.update = r.update; o.updateProgress = r.updateProgress;
+        o.updateError = r.updateError;
         out.push_back(o);
       }
     return out;
@@ -252,6 +255,10 @@ class SessionImpl final : public Session, public InputSinkBase {
   bool SetReceiverName(const std::string& receiver, const std::string& name) override {
     return usb_ && usb_->SetReceiverName(receiver, name);
   }
+  bool StartRadioUpdate(const std::string& receiver) override { return usb_ && usb_->StartRadioUpdate(receiver); }
+  void HoldDoormanDongle(const std::string& serial, double seconds) override {
+    if (usb_) usb_->HoldDoormanDongle(serial, seconds);
+  }
   bool SetPairing(const std::string& receiver, double seconds) override {
     return usb_ && usb_->SetPairing(receiver, int(std::lround(seconds * 1000)));
   }
@@ -261,6 +268,28 @@ class SessionImpl final : public Session, public InputSinkBase {
   bool Haptic(const std::string& serial, double frequency, double amplitude, double duration) override;
   bool PowerOff(const std::string& serial) override;
   bool SaveRoom(std::string* error) override;
+  std::vector<KnownBase> KnownRoomBases() const override {
+    std::lock_guard lock(mutex_);
+    std::vector<KnownBase> out;
+    const auto& links = room_.BluetoothLinks();
+    for (const auto& [serial, lh2] : room_.LatestRoomBases()) {
+      KnownBase b;
+      b.serial = BaseName(serial);
+      b.lh2 = lh2;
+      if (const auto l = links.find(serial); l != links.end()) b.bluetoothName = l->second.name;
+      out.push_back(std::move(b));
+    }
+    return out;
+  }
+  void SetBaseBluetooth(const std::string& serial, const std::string& name, const std::string& id) override {
+    if (serial.size() != 12 || serial.rfind("LHB-", 0) != 0) return;
+    const uint32_t s = uint32_t(std::strtoul(serial.c_str() + 4, nullptr, 16));
+    std::lock_guard lock(mutex_);
+    if (room_.SetBluetooth(s, name, id) && persist_) {
+      std::string err;
+      if (room_.Save(roomPath_, &err)) room_.ClearDirty();
+    }
+  }
 
   // IInputSink (transport thread)
   void OnDeviceAttached(const DeviceId&, const std::string& configJson) override;
@@ -372,6 +401,18 @@ class SessionImpl final : public Session, public InputSinkBase {
     std::lock_guard lock(mutex_);
     return mixed_;
   }
+  void SetDoormanChannelPolicy(const DoormanChannelPolicy& policy) override {
+    std::lock_guard lock(mutex_);
+    if (policy == channelPolicy_) return;
+    channelPolicy_ = policy;
+#ifdef LH_RUNTIME_USB
+    if (usb_) usb_->SetDoormanChannelPolicy(channelPolicy_);
+#endif
+  }
+  DoormanChannelPolicy DoormanChannelPolicyCurrent() const override {
+    std::lock_guard lock(mutex_);
+    return channelPolicy_;
+  }
   bool HideLostDevices() const override {
     std::lock_guard lock(mutex_);
     return hideLost_;
@@ -410,6 +451,7 @@ class SessionImpl final : public Session, public InputSinkBase {
   std::map<std::string, std::string> roles_;  // settings.json "roles": serial -> tracked_controller_role
   bool persist_ = false;
   MixedLightOptions mixed_;  // SetMixedLight
+  DoormanChannelPolicy channelPolicy_;  // settings.json "doormanChannels"
   runtime::RotorReference rotorReference_;  // MixedLightOptions::rotorReference
   bool hideLost_ = false;    // settings.json "hideLostDevices"
   bool mixedActive_ = false;  // mixed_.enabled, and a 2.0 station to sort (UpdateMixedRoom)
@@ -516,6 +558,8 @@ bool SessionImpl::Start(std::string* error) {
     o.steamLighthouseConfigDir = options_.steamConfigDir;
     o.capturePath = options_.capturePath;
     o.recentCaptureDir = options_.replayPath.empty() ? options_.recentCaptureDir : std::string();
+    o.radioImageDir = options_.radioImageDir;
+    o.autoRadioUpdate = options_.autoRadioUpdate;
     o.onCommandResult = [this](const usb::DeviceCommandResult& result) {
       // A power-off is rare and worth seeing in the host log whatever happened to it.
       const bool routine = std::string(result.status) == "written" && !result.powerOff;
@@ -532,6 +576,7 @@ bool SessionImpl::Start(std::string* error) {
       Emit(SessionEventType::Log, result.serial, text.str(), routine ? LogLevel::Debug : LogLevel::Info);
     };
     usb_ = std::make_unique<usb::UsbTransport>(this, o);
+    usb_->SetDoormanChannelPolicy(channelPolicy_);
     if (!usb_->Start()) {
       usb_.reset();
       if (error) *error = "no Lighthouse USB devices could be opened (is SteamVR running?)";
@@ -553,7 +598,7 @@ bool SessionImpl::Haptic(const std::string& serial, double frequency, double amp
   std::lock_guard lock(mutex_);
   const auto d = devices_.find(serial);
   if (!running_ || !usb_ || !Enabled(serial) || d == devices_.end() || !d->second.attached ||
-      (d->second.info.role != DeviceRole::Controller && (!d->second.input || d->second.info.IsTundraTracker())) ||
+      (d->second.info.role != DeviceRole::Controller && !d->second.input) ||
       !std::isfinite(frequency) || !std::isfinite(amplitude) || !std::isfinite(duration)) return false;
   usb_->Haptic(serial, frequency, amplitude, duration);
   return true;
@@ -566,8 +611,15 @@ bool SessionImpl::PowerOff(const std::string& serial) {
 #ifdef LH_RUNTIME_USB
   std::lock_guard lock(mutex_);
   const auto d = devices_.find(serial);
-  if (!running_ || !usb_ || !Enabled(serial) || d == devices_.end() || !d->second.attached ||
-      (d->second.info.role != DeviceRole::Controller && d->second.info.role != DeviceRole::Tracker)) return false;
+  // Why not, in the log: a refused power-off otherwise looks the same whatever the cause.
+  const char* why = !running_ ? "not running" : !usb_ ? "no USB (a replay)" : !Enabled(serial) ? "disabled"
+                    : d == devices_.end() ? "unknown device" : !d->second.attached ? "not attached"
+                    : d->second.info.role != DeviceRole::Controller && d->second.info.role != DeviceRole::Tracker ? "not a controller or tracker"
+                    : nullptr;
+  if (why) {
+    Emit(SessionEventType::Log, serial, "power-off " + serial + " refused: " + why, LogLevel::Info);
+    return false;
+  }
   usb_->PowerOff(serial);
   return true;
 #else
@@ -788,7 +840,7 @@ bool SessionImpl::SetUpDevice(const DeviceId& id, const std::string& config) {
     d.tracker->Source().SetMultiLayout(roomMulti_);   // the room's layout, from the devices before it
     d.multiLayout = roomMulti_;
     PushIdentities();
-    // HTC tracker inputs and the Tundra power button use the wand's button bits.
+    // HTC and Tundra tracker inputs (their expansion pins and power button) use the wand's button bits.
     const bool htc = d.info.manufacturer.empty() || Lower(d.info.manufacturer) == "htc";
     if (d.info.role == DeviceRole::Controller) d.input.emplace(d.info.controllerType);
     else if (d.info.role == DeviceRole::Tracker && (htc || d.info.IsTundraTracker()))
@@ -1902,6 +1954,7 @@ void SessionImpl::LoadSettings() {
       if (!j.at("hideLostDevices").is_boolean()) throw std::runtime_error("hideLostDevices must be true or false");
       hideLost_ = j.at("hideLostDevices").get<bool>();
     }
+    channelPolicy_ = doorman_channels::ParsePolicy(j);
     if (j.contains("roles")) {
       // {"LHR-...": "left_hand" | "right_hand" | "generic_tracker"}, per device; the rest
       // follow their config's tracked_controller_role.

@@ -34,6 +34,13 @@ inline std::string ToUtf8(const std::wstring& wide) {
   if (n > 0) WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), out.data(), n, nullptr, nullptr);
   return out;
 }
+inline std::wstring ToWide(const std::string& s) {
+  if (s.empty()) return {};
+  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
+  std::wstring w(size_t(n), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), n);
+  return w;
+}
 #endif
 // A UTF-8 path string as a filesystem path. Open files through this, not a std::string:
 // on Windows a std::string open goes through the ANSI code page, which can't name a folder

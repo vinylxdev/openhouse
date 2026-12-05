@@ -90,6 +90,8 @@ stdenv.mkDerivation {
     install -m755 openvr/lighthouse/bin/linux64/driver_lighthouse.so $share/
     install -m644 VERSION.txt $share/
     install -m644 ../LICENSE $share/LICENSE.txt
+    mkdir -p "$share/lh-licenses"
+    cp -r ../third_party/fusion-pixel/licenses "$share/lh-licenses/fusion-pixel"
     for app in ${lib.concatStringsSep " " apps}; do install -m755 $app $share/apps/; done
     install -m644 ../cmake/linux/openhouse.png ../cmake/linux/dongle-manager.png $share/apps/icons/
     install -m755 ${lighthouseBle} $share/apps/liblighthouse.so

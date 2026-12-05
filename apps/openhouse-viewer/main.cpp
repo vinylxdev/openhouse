@@ -22,7 +22,7 @@
 
 #include "platform/platform.hpp"
 #include "common/crash_log.hpp"
-#include "common/ui_name_fonts.hpp"
+#include "common/ui_fonts.hpp"
 #include "common/ui_scale.hpp"
 #include "lh/bug_report.hpp"
 #include "lh/telemetry.hpp"
@@ -122,23 +122,6 @@ void Section(const char* title) {
 void ApplyViewerImGui(float k) {
   ImGuiIO& io = ImGui::GetIO();
   io.IniFilename = nullptr;  // our own settings file; the layout is fixed
-  static ImFont *bodyBmp = nullptr, *bodyVec = nullptr;
-  if (io.Fonts->Fonts.empty()) {
-    ImFontConfig bmp;
-    bmp.OversampleH = bmp.OversampleV = 1;
-    bmp.PixelSnapH = true;
-    bmp.SizePixels = 13.f;
-    bodyBmp = io.Fonts->AddFontDefaultBitmap(&bmp);
-    lh::ui::MergeTrackerNameFonts(*io.Fonts);
-
-    ImFontConfig vec;
-    vec.PixelSnapH = true;
-    vec.SizePixels = 13.f;
-    bodyVec = io.Fonts->AddFontDefaultVector(&vec);
-    lh::ui::MergeTrackerNameFonts(*io.Fonts);
-  }
-  const bool integerScale = std::fabs(k - std::round(k)) < 0.01f;
-  io.FontDefault = integerScale ? bodyBmp : bodyVec;
   ImGui::GetStyle() = ImGuiStyle();
   ImGui::StyleColorsDark();
   ImGuiStyle& style = ImGui::GetStyle();
@@ -169,6 +152,7 @@ int main() {
   glfwSwapInterval(1);
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
+  lh::ui::AppFonts fonts;
   ApplyViewerImGui(activeScale);
   ImGui_ImplGlfw_InitForOpenGL(window, true);
   ImGui_ImplOpenGL2_Init();
@@ -214,6 +198,7 @@ int main() {
     client.Poll(glfwGetTime());
     ImGui_ImplOpenGL2_NewFrame();
     ImGui_ImplGlfw_NewFrame();
+    fonts.Apply();
     ImGui::NewFrame();
     if (lh::ui::HandleScaleShortcuts(scaleChoice, activeScale, kBaseW, kBaseH, window)) {
       scaleDirty = true;

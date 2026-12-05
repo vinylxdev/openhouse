@@ -1,4 +1,5 @@
 #include "platform/platform.hpp"
+#include "common/i18n.hpp"
 #include "driver_check.hpp"
 #include "telemetry_client.hpp"
 
@@ -101,7 +102,7 @@ fs::path FindInstaller() {
 // openhouse-installer --update / --repair, on its own: it closes SteamVR (and with it this overlay).
 bool StartInstaller(const std::string& mode, std::string* error) {
   fs::path installer = FindInstaller();
-  if (installer.empty()) { *error = "Run the openhouse installer again"; return false; }
+  if (installer.empty()) { *error = TR("Run the openhouse installer again"); return false; }
 #ifdef _WIN32
   // Uninstall removes the saved package, which a running installer can't do to itself on Windows:
   // a copy in the temp folder uninstalls instead.
@@ -122,7 +123,7 @@ bool StartInstaller(const std::string& mode, std::string* error) {
   BOOL ok = CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_BREAKAWAY_FROM_JOB, nullptr,
                            installer.parent_path().c_str(), &si, &pi);
   if (!ok) ok = CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, installer.parent_path().c_str(), &si, &pi);
-  if (!ok) { *error = "Couldn't start the installer"; return false; }
+  if (!ok) { *error = TR("Couldn't start the installer"); return false; }
   CloseHandle(pi.hThread);
   CloseHandle(pi.hProcess);
 #else
@@ -146,7 +147,7 @@ bool StartInstaller(const std::string& mode, std::string* error) {
   pid_t pid = 0;
   const int rc = posix_spawn(&pid, path.c_str(), nullptr, &attr, argv, envp.data());
   posix_spawnattr_destroy(&attr);
-  if (rc != 0) { *error = "Couldn't start the installer"; return false; }
+  if (rc != 0) { *error = TR("Couldn't start the installer"); return false; }
   std::thread([pid] { int status = 0; waitpid(pid, &status, 0); }).detach();
 #endif
   return true;
@@ -166,17 +167,21 @@ void OpenUrl(const std::string& url) {
 bool g_underSteamVR = false;  // the overlay under SteamVR (else --check: Monado / WiVRn)
 
 std::string DialogText(const NoticeState& n) {
-  if (n.kind == NoticeKind::Replaced) return "A SteamVR update replaced the openhouse driver.";
-  if (n.kind == NoticeKind::Firmware) return "These need a firmware update:\n" + n.tag;
-  return "openhouse " + n.tag + " is available (you have v" + std::string(lh::kVersion) + ").";
+  if (n.kind == NoticeKind::Replaced) return TR("A SteamVR update replaced the openhouse driver.");
+  if (n.kind == NoticeKind::Firmware) return lh::i18n::Fmt(TR("These need a firmware update:\n%s"), n.tag.c_str());
+  return lh::i18n::Fmt(TR("openhouse %s is available (you have v%s)."), n.tag.c_str(), lh::kVersion);
 }
 std::string ConfirmText(const NoticeState& n, NoticeAction a) {
-  const std::string question = a == NoticeAction::Uninstall ? "Uninstall openhouse?"
-                               : n.kind == NoticeKind::Replaced ? "Fix openhouse?"
-                               : n.kind == NoticeKind::Firmware ? "Update the firmware?"
-                                                                : "Update openhouse to " + n.tag + "?";
-  return question + "\n\nVR will shut down. These will be closed:\n" + ClosingText(g_underSteamVR) +
-         (a == NoticeAction::Uninstall ? "\n\nYour room and settings are kept." : "");
+  const std::string question = a == NoticeAction::Uninstall ? TR("Uninstall openhouse?")
+                               : n.kind == NoticeKind::Replaced ? TR("Fix openhouse?")
+                               : n.kind == NoticeKind::Firmware ? TR("Update the firmware?")
+                                                                : lh::i18n::Fmt(TR("Update openhouse to %s?"), n.tag.c_str());
+  if (n.kind == NoticeKind::Firmware && a != NoticeAction::Uninstall)
+    return question + "\n\n" + TR("The firmware updater opens on your desktop.");
+  std::string text = question + "\n\n" +
+      lh::i18n::Fmt(TR("VR will shut down. These will be closed:\n%s"), ClosingText(g_underSteamVR).c_str());
+  if (a == NoticeAction::Uninstall) text += std::string("\n\n") + TR("Your room and settings are kept.");
+  return text;
 }
 
 // ---- the desktop dialogs: Update (Fix) / Ignore, then a confirmation ----
@@ -220,32 +225,30 @@ LRESULT CALLBACK RenameButtons(int code, WPARAM wParam, LPARAM lParam) {
     }
     SetDlgItemTextW(box, IDCANCEL, g_cancel);
     UnhookWindowsHookEx(g_hook);
+    g_hook = nullptr;
   }
   return CallNextHookEx(g_hook, code, wParam, lParam);
 }
 // 0: the first button, 1: the middle one (when given), 2: cancel. In front of everything, a warning
 // icon, no sound (the icon is the box's own, which plays none).
-int Ask(const std::string& text, const wchar_t* first, const wchar_t* second, const wchar_t* cancel) {
-  g_first = first;
-  g_second = second;
-  g_cancel = cancel;
+int Ask(const std::string& text, const std::string& first, const std::string& second, const std::string& cancel) {
+  const auto body = lh::platform::ToWide(text);
+  const auto title = lh::platform::ToWide(kTitle);
+  const auto firstLabel = lh::platform::ToWide(first);
+  const auto secondLabel = lh::platform::ToWide(second);
+  const auto cancelLabel = lh::platform::ToWide(cancel);
+  g_first = firstLabel.c_str();
+  g_second = second.empty() ? nullptr : secondLabel.c_str();
+  g_cancel = cancelLabel.c_str();
   g_hook = SetWindowsHookExW(WH_CBT, RenameButtons, nullptr, GetCurrentThreadId());
-  MSGBOXPARAMSA box{sizeof box};
-  box.lpszText = text.c_str();
-  box.lpszCaption = kTitle;
-  box.dwStyle = (second ? MB_YESNOCANCEL : MB_OKCANCEL) | MB_USERICON | MB_TOPMOST | MB_SETFOREGROUND;
-  box.lpszIcon = MAKEINTRESOURCEA(32515);  // IDI_WARNING, from the system (hInstance null)
-  const int r = MessageBoxIndirectA(&box);
+  MSGBOXPARAMSW box{sizeof box};
+  box.lpszText = body.c_str();
+  box.lpszCaption = title.c_str();
+  box.dwStyle = (second.empty() ? MB_OKCANCEL : MB_YESNOCANCEL) | MB_USERICON | MB_TOPMOST | MB_SETFOREGROUND;
+  box.lpszIcon = MAKEINTRESOURCEW(32515);  // IDI_WARNING, from the system (hInstance null)
+  const int r = MessageBoxIndirectW(&box);
+  if (g_hook) UnhookWindowsHookEx(g_hook);  // the dialog failed to open
   return r == IDOK || r == IDYES ? 0 : r == IDNO ? 1 : 2;
-}
-NoticeAction AskUser(const NoticeState& n) {
-  if (n.kind != NoticeKind::Replaced) return Ask(DialogText(n), L"Update", nullptr, L"Ignore") == 0 ? NoticeAction::Update : NoticeAction::Ignore;
-  const int r = Ask(DialogText(n), L"Fix", L"Uninstall openhouse", L"Ignore");
-  return r == 0 ? NoticeAction::Update : r == 1 ? NoticeAction::Uninstall : NoticeAction::Ignore;
-}
-bool Confirm(const NoticeState& n, NoticeAction a) {
-  return Ask(ConfirmText(n, a), a == NoticeAction::Uninstall ? L"Uninstall" : n.kind == NoticeKind::Replaced ? L"Fix" : L"Update",
-             nullptr, L"Cancel") == 0;
 }
 #else
 std::string Quoted(const std::string& s) {
@@ -305,16 +308,17 @@ int Ask(const std::string& text, const std::string& first, const std::string& se
   Log("no dialog tool: notification only");
   return 2;
 }
+#endif
+
 NoticeAction AskUser(const NoticeState& n) {
-  if (n.kind != NoticeKind::Replaced) return Ask(DialogText(n), "Update", "", "Ignore") == 0 ? NoticeAction::Update : NoticeAction::Ignore;
-  const int r = Ask(DialogText(n), "Fix", "Uninstall openhouse", "Ignore");
+  if (n.kind != NoticeKind::Replaced) return Ask(DialogText(n), TR("Update"), "", TR("Ignore")) == 0 ? NoticeAction::Update : NoticeAction::Ignore;
+  const int r = Ask(DialogText(n), TR("Fix"), TR("Uninstall openhouse"), TR("Ignore"));
   return r == 0 ? NoticeAction::Update : r == 1 ? NoticeAction::Uninstall : NoticeAction::Ignore;
 }
 bool Confirm(const NoticeState& n, NoticeAction a) {
-  return Ask(ConfirmText(n, a), a == NoticeAction::Uninstall ? "Uninstall" : n.kind == NoticeKind::Replaced ? "Fix" : "Update", "",
-             "Cancel") == 0;
+  return Ask(ConfirmText(n, a), a == NoticeAction::Uninstall ? TR("Uninstall") : n.kind == NoticeKind::Replaced ? TR("Fix") : TR("Update"), "",
+             TR("Cancel")) == 0;
 }
-#endif
 
 // Until Update/Fix (confirmed) or Ignore, here or in the overlay. Cancel on the confirmation asks
 // the first question again.
@@ -362,9 +366,9 @@ NoticeState Notice() {
 std::string NoticeText() {
   const NoticeState n = Notice();
   if (n.kind == NoticeKind::None || n.handled) return {};
-  if (n.kind == NoticeKind::Replaced) return "A SteamVR update replaced the openhouse driver";
-  if (n.kind == NoticeKind::Firmware) return "Dongle or device firmware needs an update";
-  return "openhouse " + n.tag + " is available";
+  if (n.kind == NoticeKind::Replaced) return TR("A SteamVR update replaced the openhouse driver");
+  if (n.kind == NoticeKind::Firmware) return TR("Dongle or device firmware needs an update");
+  return lh::i18n::Fmt(TR("openhouse %s is available"), n.tag.c_str());
 }
 
 void ActOnNotice(NoticeAction action) {

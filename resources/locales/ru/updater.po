@@ -1,0 +1,205 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"X-Language-Name: Русский\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+#: apps/openhouse-updater/ui.cpp:182
+msgid "Updating a device's radio firmware"
+msgstr "Обновление прошивки радиомодуля устройства"
+
+#: apps/openhouse-updater/ui.cpp:182
+msgid "Updating your devices' radio firmware"
+msgstr "Обновление прошивок радиомодулей устройств"
+
+#: apps/openhouse-updater/ui.cpp:303
+#, c-format
+msgid "%s is missing next to the app"
+msgstr "%s отсутствует рядом с программой"
+
+#: apps/openhouse-updater/ui.cpp:353
+msgid "The dongle's firmware is missing next to the app"
+msgstr "Файл прошивки донгла отсутствует в папке приложения"
+
+#: apps/openhouse-updater/ui.cpp:410
+msgid "the update didn't install; try again"
+msgstr "не удалось установить обновление, попробуйте ещё раз"
+
+#: apps/openhouse-updater/ui.cpp:430
+msgid "it didn't come back: unplug it and plug it back in"
+msgstr "устройство не подключилось снова. Отключите и подключите его"
+
+#: apps/openhouse-updater/ui.cpp:475
+#: apps/openhouse-updater/ui.cpp:478
+msgid "Doorman Firmware Updater"
+msgstr "Обновление прошивок Doorman"
+
+#: apps/openhouse-updater/ui.cpp:480
+msgid "openhouse is running"
+msgstr "openhouse запущен"
+
+#: apps/openhouse-updater/ui.cpp:480
+msgid "openhouse isn't running"
+msgstr "openhouse не запущен"
+
+#: apps/openhouse-updater/ui.cpp:494
+msgid "< Dongles"
+msgstr "< Донглы"
+
+#: apps/openhouse-updater/ui.cpp:503
+msgid "Turn all your devices on first"
+msgstr "Сначала включите все устройства"
+
+#: apps/openhouse-updater/ui.cpp:504
+msgid "Are you sure you want to update?"
+msgstr "Начать обновление?"
+
+#: apps/openhouse-updater/ui.cpp:527
+#, c-format
+msgid "Firmware %s, update available"
+msgstr "Прошивка %s, доступно обновление"
+
+#: apps/openhouse-updater/ui.cpp:527
+#, c-format
+msgid "Firmware %s, up to date"
+msgstr "Прошивка %s, последняя версия"
+
+#: apps/openhouse-updater/ui.cpp:528
+#, c-format
+msgid "%d device to update"
+msgid_plural "%d devices to update"
+msgstr[0] "К обновлению: %d устройство"
+msgstr[1] "К обновлению: %d устройства"
+msgstr[2] "К обновлению: %d устройств"
+
+#: apps/openhouse-updater/ui.cpp:556
+msgid "Dongle firmware: getting the dongle from openhouse..."
+msgstr "Прошивка донгла: получение доступа через openhouse…"
+
+#: apps/openhouse-updater/ui.cpp:558
+msgid "Dongle firmware: updating"
+msgstr "Прошивка донгла: обновление"
+
+#: apps/openhouse-updater/ui.cpp:561
+msgid "Dongle firmware: restarting..."
+msgstr "Прошивка донгла: перезапуск…"
+
+#: apps/openhouse-updater/ui.cpp:563
+#, c-format
+msgid "Dongle update failed: %s"
+msgstr "Не удалось обновить донгл: %s"
+
+#: apps/openhouse-updater/ui.cpp:565
+#, c-format
+msgid "Dongle firmware %s (no firmware files next to the app)"
+msgstr "Прошивка донгла %s (файлы прошивок отсутствуют в папке приложения)"
+
+#: apps/openhouse-updater/ui.cpp:567
+#, c-format
+msgid "Dongle firmware %s, update to %s"
+msgstr "Прошивка донгла %s, обновление до %s"
+
+#: apps/openhouse-updater/ui.cpp:569
+msgid "Update it from openhouse-installer"
+msgstr "Обновите через установщик openhouse"
+
+#: apps/openhouse-updater/ui.cpp:569
+msgid "Too old to update here: use openhouse-installer"
+msgstr "Прошивка слишком старая. Обновите через установщик openhouse"
+
+#: apps/openhouse-updater/ui.cpp:571
+#, c-format
+msgid "Dongle firmware %s, up to date"
+msgstr "Прошивка донгла %s, последняя версия"
+
+#: apps/openhouse-updater/ui.cpp:574
+#: apps/openhouse-updater/ui.cpp:788
+msgid "Starting the update..."
+msgstr "Запуск обновления…"
+
+#: apps/openhouse-updater/ui.cpp:601
+msgid "Everything that's on is up to date"
+msgstr "Все включённые устройства уже обновлены"
+
+#: apps/openhouse-updater/ui.cpp:601
+msgid "Everything is up to date"
+msgstr "Все обновления установлены"
+
+#: apps/openhouse-updater/ui.cpp:604
+msgid "Turn on the devices that are off to check them too"
+msgstr "Включите остальные устройства, чтобы проверить их"
+
+#: apps/openhouse-updater/ui.cpp:609
+#, c-format
+msgid "%d paired device is off"
+msgid_plural "%d paired devices are off"
+msgstr[0] "Выключено %d сопряжённое устройство"
+msgstr[1] "Выключены %d сопряжённых устройства"
+msgstr[2] "Выключено %d сопряжённых устройств"
+
+#: apps/openhouse-updater/ui.cpp:614
+msgid "The devices first, then the dongle"
+msgstr "Сначала обновятся устройства, затем донгл"
+
+#: apps/openhouse-updater/ui.cpp:614
+msgid "The dongle restarts: devices drop for a few seconds"
+msgstr "Донгл перезапустится, и устройства отключатся на несколько секунд"
+
+#: apps/openhouse-updater/ui.cpp:615
+msgid "Each device restarts when it's done"
+msgstr "После обновления каждое устройство перезапустится"
+
+#: apps/openhouse-updater/ui.cpp:627
+msgid "Waiting for the device to be turned on, please turn it on!"
+msgstr "Включите устройство, чтобы продолжить"
+
+#: apps/openhouse-updater/ui.cpp:629
+msgid "Checking the firmware"
+msgstr "Проверка прошивки"
+
+#: apps/openhouse-updater/ui.cpp:630
+msgid "Restarting"
+msgstr "Перезапуск"
+
+#: apps/openhouse-updater/ui.cpp:631
+msgid "Turn on the device to verify the update"
+msgstr "Включите устройство, чтобы проверить обновление"
+
+#: apps/openhouse-updater/ui.cpp:634
+msgid "Off, turn it on to check"
+msgstr "Выключено. Включите для проверки"
+
+#: apps/openhouse-updater/ui.cpp:635
+msgid "Off, turn it on to update"
+msgstr "Выключено. Включите для обновления"
+
+#: apps/openhouse-updater/ui.cpp:637
+msgid "Update is required to use it with this version of openhouse. Update it"
+msgstr "Для работы с этой версией openhouse обновите прошивку"
+
+#: apps/openhouse-updater/ui.cpp:640
+#, c-format
+msgid "slot %d"
+msgstr "слот %d"
+
+#: apps/openhouse-updater/ui.cpp:789
+msgid "Updated, restarting"
+msgstr "Обновлено, перезапуск"
+
+#: apps/openhouse-updater/ui.cpp:792
+msgid "Update available: update it on its own page"
+msgstr "Доступно обновление. Установите его на странице устройства"
+
+#: apps/openhouse-updater/ui.cpp:793
+msgid "Update available: plug it in here to update it"
+msgstr "Доступно обновление. Подключите устройство сюда, чтобы обновить его"
+
+#: apps/openhouse-updater/ui.cpp:799
+#, c-format
+msgid "Repeater %s"
+msgstr "Ретранслятор %s"
+
+#: apps/openhouse-updater/ui.cpp:802
+msgid "Retry"
+msgstr "Повторить"

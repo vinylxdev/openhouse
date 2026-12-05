@@ -808,7 +808,7 @@ std::vector<DoormanDongleInfo> FindDoormanDongles() {
     if (dev.Ok() && dev.Command(0x01, nullptr, 0, r) && std::memcmp(r + 1, "OHDG", 4) == 0) {
       o.firmware = uint16_t(r[5] | r[6] << 8);
       o.softDeviceBuild = r[7] != 0;
-      o.board = r[58] <= 4 ? r[58] : 0;
+      o.board = int(r[58]);
       o.bank = r[60] <= 2 ? r[60] : 0;
       o.slots = r[61] >= 1 && r[61] <= 16 ? r[61] : 8;
     }
@@ -854,6 +854,10 @@ void ReleaseDeviceHandles() {
   HidPool::ReleaseAllBut([&](const std::string& path) { return keep.count(path) > 0; });
 }
 
+void ReleaseAllDeviceHandles() {
+  HidPool::ReleaseAllBut([](const std::string&) { return false; });
+}
+
 // ---- the Index HMD's radio ----
 
 namespace {
@@ -879,13 +883,13 @@ std::vector<std::string> FindIndexRadios() {
   return out;
 }
 
-// A headset's radios come in a pair: "-RYB" carries the Bluetooth (base station power) and is never flashed;
-// the other one is. No "-RYB" beside it: not a headset's pair (another Valve receiver), nothing offered.
+// A headset's radios come in a pair: "-RYB" carries the Bluetooth (base station power), the other ("-LYM" on
+// an Index) the headset's microphone (its stock firmware is also the mic's USB audio). The Bluetooth one is
+// flashed: base station power through SteamVR is given up, the microphone kept. No "-RYB": not a headset's
+// radio (another Valve receiver), nothing offered.
 std::string PickIndexRadio(const std::vector<std::string>& serials) {
-  const auto ryb = [](const std::string& s) { return s.size() >= 4 && s.compare(s.size() - 4, 4, "-RYB") == 0; };
-  if (std::none_of(serials.begin(), serials.end(), ryb)) return "";
   for (const auto& s : serials)
-    if (!ryb(s)) return s;
+    if (s.size() >= 4 && s.compare(s.size() - 4, 4, "-RYB") == 0) return s;
   return "";
 }
 

@@ -26,6 +26,7 @@
 #include <thread>
 #include "common/crash_log.hpp"
 #include "common/desktop_identity.hpp"
+#include "common/ui_fonts.hpp"
 #include "common/ui_scale.hpp"
 #include "driver_check.hpp"
 #include <cstdlib>
@@ -121,6 +122,7 @@ int RunDesktop() {
   GLFWimage icon{kLogoSize, kLogoSize, const_cast<unsigned char*>(kLogoRgba)};
   glfwSetWindowIcon(window, 1, &icon);
   ImGui::CreateContext();
+  lh::ui::AppFonts fonts;
   Ui::SetUpImGui(activeScale);
   ImGui_ImplGlfw_InitForOpenGL(window, true);
   ImGui_ImplOpenGL2_Init();
@@ -165,6 +167,7 @@ int RunDesktop() {
     ui.Poll(glfwGetTime());
     ImGui_ImplOpenGL2_NewFrame();
     ImGui_ImplGlfw_NewFrame();
+    fonts.Apply();
     ImGui::NewFrame();
     if (!snapshot && lh::ui::HandleScaleShortcuts(scaleChoice, activeScale, kBaseW, kBaseH, window)) {
       scaleDirty = true;
@@ -266,6 +269,7 @@ int RunOverlay() {
     return 1;
   }
   ImGui::CreateContext();
+  lh::ui::AppFonts fonts;
   Ui::SetUpImGui(2);
   ImGuiIO& io = ImGui::GetIO();
   io.DisplaySize = ImVec2(float(kTextureWidth), float(kTextureHeight));
@@ -363,17 +367,7 @@ int RunOverlay() {
     const auto now = std::chrono::steady_clock::now();
     const double seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
     ui.Poll(seconds);
-    // Drawn only while the dashboard shows it; otherwise it keeps reading the driver, slowly.
-    if (!overlay->IsOverlayVisible(main)) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      last = std::chrono::steady_clock::now();
-      continue;
-    }
-    io.DeltaTime = std::max(1e-4f, std::chrono::duration<float>(now - last).count());
-    last = now;
-    ImGui_ImplOpenGL2_NewFrame();
-    ImGui::NewFrame();
-    ui.Draw(float(kTextureWidth), float(kTextureHeight));
+    // Alerts go out with the dashboard closed too: an interference warning matters mid-game
     for (const auto& a : ui.TakeAlerts()) {
 #ifdef _WIN32
       if (vr::IVRNotifications* n = vr::VRNotifications()) {
@@ -387,6 +381,18 @@ int RunOverlay() {
       DesktopNotify(a);
 #endif
     }
+    // Drawn only while the dashboard shows it; otherwise it keeps reading the driver, slowly.
+    if (!overlay->IsOverlayVisible(main)) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      last = std::chrono::steady_clock::now();
+      continue;
+    }
+    io.DeltaTime = std::max(1e-4f, std::chrono::duration<float>(now - last).count());
+    last = now;
+    ImGui_ImplOpenGL2_NewFrame();
+    fonts.Apply();
+    ImGui::NewFrame();
+    ui.Draw(float(kTextureWidth), float(kTextureHeight));
     ImGui::Render();
     fbo.bindFramebuffer(GL_FRAMEBUFFER, fbo.framebuffer);
     glViewport(0, 0, kTextureWidth, kTextureHeight);

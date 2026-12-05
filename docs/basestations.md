@@ -2,10 +2,24 @@
 
 [Back to the README](../README.md)
 
-- [lhbs: up to 4 Lighthouse 1.0 base stations](#lhbs-up-to-4-lighthouse-10-base-stations)
-  - [Flashing](#flashing)
-  - [Setting the channels](#setting-the-channels)
-- [Mixed 1.0 and 2.0 base stations (experimental)](#mixed-10-and-20-base-stations-experimental)
+- [Base stations](#base-stations)
+  - [Turning base stations on and off](#turning-base-stations-on-and-off)
+  - [lhbs: up to 4 Lighthouse 1.0 base stations](#lhbs-up-to-4-lighthouse-10-base-stations)
+    - [Flashing](#flashing)
+    - [Setting the channels](#setting-the-channels)
+  - [Mixed 1.0 and 2.0 base stations (experimental)](#mixed-10-and-20-base-stations-experimental)
+
+## Turning base stations on and off
+
+You can manage your basestations over bluetooth using the openhouse overlay to turn them on/off or change the channels on your 2.0 lighthouses! **A bluetooth adapter is required to use this feature!**
+
+<img src="../images/overlay-base-stations.png" alt="Base stations in openhouse-overlay" width="720">
+
+1. Open openhouse-overlay's **Base stations** page and tick **Manage base stations**
+2. openhouse finds your base stations and links them to the ones in your room. A base station has to be seen by your devices once to be linked
+3. Tick **Turn on and off with openhouse** to have them turned on when SteamVR or Monado starts and off when it closes
+
+For 2.0 base stations you can pick whether they go to **Standby** (they wake up faster) or **Off**, and change their channel from the **Channel** box. Two 2.0 base stations on the same channel don't work, so give each of them its own channel.
 
 ## lhbs: up to 4 Lighthouse 1.0 base stations
 
@@ -16,9 +30,11 @@ lhbs is a custom open source firmware for HTC 1.0 basestations. It implements th
 
 ### Flashing
 
+In the installer, go to **Install or Update Firmware > 1.0 Base Stations**. You need a micro USB cable.
+
 <img src="../images/installer-base-station.png" alt="Flashing lhbs" width="640">
 
-1. In the installer, go to **Install or Update Firmware > 1.0 Base Stations** and confirm that it's a 1.0 base station.
+1. Confirm that it's a 1.0 base station.
 2. Unplug the base station's power cable.
 3. Hold the button on the back, plug the micro USB cable into your PC, then plug the power cable in and let go of the button.
 4. The installer finds it and writes the firmware.

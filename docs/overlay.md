@@ -4,10 +4,20 @@
 
 `openhouse-overlay` is the main overlay/manager for openhouse. The installer adds it to SteamVR, so it starts with SteamVR and you'll find an openhouse button in the SteamVR dashboard. Under Monado/WiVRn (or without SteamVR running) you can open it as a normal window, it's in the package's `apps` folder.
 
-- [Pages](#pages)
-- [Buttons on every page](#buttons-on-every-page)
-- [Updates and broken installs](#updates-and-broken-installs)
-- [Other apps](#other-apps)
+- [openhouse-overlay and the apps](#openhouse-overlay-and-the-apps)
+  - [Pages](#pages)
+    - [Overview](#overview)
+    - [Devices](#devices)
+    - [Base stations](#base-stations)
+      - [Power and channels over Bluetooth](#power-and-channels-over-bluetooth)
+    - [Dongles](#dongles)
+    - [Room map](#room-map)
+    - [Settings](#settings)
+    - [Debug](#debug)
+    - [About](#about)
+  - [Left Panel Buttons](#left-panel-buttons)
+  - [Updates and broken installs](#updates-and-broken-installs)
+  - [Other apps](#other-apps)
 
 ## Pages
 
@@ -28,25 +38,21 @@ Where each base station is, how well it's placed (uncertainty), its faults and w
 
 <img src="../images/overlay-base-stations.png" alt="Base stations" width="720">
 
-#### Channel management
+#### Power and channels over Bluetooth
+openhouse can turn your base stations on and off, and change the channel of 2.0 base stations, with your PC's Bluetooth. This works on Windows and Linux, with or without the overlay open.
 
-Select a Lighthouse 2.0 station and use **Change channel** to move it to an
-unused channel. **Automatically resolve channel conflicts** keeps one station
-on its current channel and moves the others one at a time. The toggle starts
-off each time you open the overlay.
+- **Manage base stations**: turns it on. openhouse looks for your base stations over Bluetooth and links them to the ones in your room. It only shows up if your PC has a Bluetooth adapter
+- **Turn on and off with openhouse**: turns the base stations in your room on when SteamVR or Monado starts and off when it closes. **2.0 stations** picks what 2.0 base stations do when they're off: **Standby** (faster to wake up) or **Off**
+- **All on**, **All off**: every base station in your room at once
+- **Scan again**: looks for base stations again, for example after plugging a new one in
+- Each base station has **On**, **Off** (and **Standby** on 2.0) and, for 2.0 base stations, a **Channel** box
 
-OpenHouse pauses tracking and room learning from both stations on a shared
-channel. Devices that can only see those stations lose optical tracking until
-the conflict clears. Keep the station visible after the move so the driver can
-confirm its new channel. If the room map is wrong, use **Reset room** after
-giving the stations distinct channels.
-
-Channel changes require a Bluetooth LE adapter and the optional Lighthouse BLE
-library. Follow the [installation instructions](../ai/driver/lh2_channels.md)
-to enable these controls.
+While base stations are waking up, you get a notification (in SteamVR, or on your desktop under Monado). See [Base stations](basestations.md#turning-base-stations-on-and-off) for more detail.
 
 ### Dongles
-Each dongle, the devices paired to it, and a button to put a single dongle into pairing mode. Doorman dongles show their slots too. For more information and per-slot pairing of Doorman dongles, use the [dongle manager](doorman.md#the-dongle-manager).
+Each dongle, the devices paired to it with their signal and loss, and a button to put a single dongle into pairing mode. Doorman dongles show their slots too, and the **Repeaters** at the top show which repeater helps which dongle and what it's doing (relaying, standby, weak signal). Hover over a repeater or a device for more detail. For more information and per-slot pairing of Doorman dongles, use the [dongle manager](doorman.md#the-dongle-manager).
+
+<img src="../images/overlay-dongles.png" alt="Dongles" width="720">
 
 ### Room map
 A 3D view of the room, your base stations and your devices, along with how far the room learning is
@@ -70,9 +76,9 @@ They're saved to `settings.json` and apply while you play.
 Detailed information about the tracking and the driver's log. Mostly useful when something goes wrong.
 
 ### About
-The overlay's and the driver's versions.
+The overlay's and the driver's versions, and the update check.
 
-## Buttons on every page
+## Left Panel Buttons
 - **Save last 5 minutes**: saves a bug report with the last 5 minutes of tracking data, which openhouse always keeps. Use it right after something goes wrong. It says **Saving recording...** until the report is saved
 - **Record session**: records a session for a bug report. See [Reporting a bug](../README.md#reporting-a-bug)
 - **Reset room**: forgets the learned room and starts learning it again (you need to do Room Setup again if you've done it)
@@ -90,7 +96,9 @@ When a SteamVR update replaced openhouse's driver, a red bar on top of every pag
 ## Other apps
 These are in the package's `apps` folder too.
 
-- **`doorman-dongle-manager`** manages Doorman dongles: pairing, slots, radio statistics and firmware. See [Doorman](doorman.md#the-dongle-manager)
+- **`doorman-dongle-manager`** manages Doorman dongles: pairing, slots, radio statistics, channels, repeaters and firmware. See [Doorman](doorman.md#the-dongle-manager)
+- **`openhouse-updater`** updates Doorman dongles, their devices and their repeaters. See [Updating](doorman.md#updating)
+- **`openhouse-basestations`** is what talks to your base stations over Bluetooth. openhouse starts it by itself, you don't need to open it
 - **`openhouse-viewer`** shows the running driver's status and log in a window
 - **`lhviz`** is a 3D viewer that runs its own tracking without SteamVR, mostly for development or testing. Needs `glfw` on Linux
 - **`lhcapture`** and **`lhtool`** are command line tools for recordings, see [Development](development.md#tools)
