@@ -211,6 +211,11 @@ class SessionImpl final : public Session, public InputSinkBase {
   void ResetRoom() override;
   void SetDeviceEnabled(const std::string& serial, bool enabled) override;
   void SetDeviceImuDisabled(const std::string& serial, bool disabled) override;
+  void SetDeviceMotionSmoothing(const std::string& serial, double seconds) override;
+  double DeviceMotionSmoothing(const std::string& serial) const {
+    const auto it = deviceMotionSmoothing_.find(serial);
+    return it == deviceMotionSmoothing_.end() ? 0.0 : it->second;
+  }
   std::vector<Receiver> Receivers() const override {
     std::vector<Receiver> out;
     if (usb_)
@@ -446,6 +451,7 @@ class SessionImpl final : public Session, public InputSinkBase {
   std::string leftController_, rightController_;
   std::set<std::string> disabled_;
   std::set<std::string> disableImuDevices_;
+  std::map<std::string, double> deviceMotionSmoothing_;  // seconds, per serial; absent = off
   double smoothPosition_ = DeviceTracker::kDefaultSmoothing, smoothRotation_ = DeviceTracker::kDefaultSmoothing;
   bool reportAcceleration_ = true;
   std::map<std::string, std::string> roles_;  // settings.json "roles": serial -> tracked_controller_role
@@ -828,6 +834,7 @@ bool SessionImpl::SetUpDevice(const DeviceId& id, const std::string& config) {
     d.tracker = std::make_unique<DeviceTracker>(id, model, &room_);
     d.tracker->SetSmoothing(smoothPosition_, smoothRotation_);
     d.tracker->SetReportAcceleration(reportAcceleration_);
+    d.tracker->SetMotionSmoothing(d.info.role == DeviceRole::Hmd ? 0 : DeviceMotionSmoothing(id));
     d.tracker->SetHoldStill(d.info.role != DeviceRole::Hmd);  // a still head must not freeze the view
     if (disableImuDevices_.count(id)) {
       d.tracker->SetImuDisabled(true);
@@ -1746,6 +1753,7 @@ SessionSnapshot SessionImpl::Snapshot() const {
     s.info.connected = d.preinitConnected || (d.attached && now_ - d.lastData < 1.0);
     s.info.enabled = Enabled(id);
     s.info.imuDisabled = disableImuDevices_.count(id) > 0;
+    s.info.motionSmoothingMs = d.info.role == DeviceRole::Hmd ? 0 : 1000 * DeviceMotionSmoothing(id);
     s.pose = MakePose(d);
     if (!s.info.connected || !s.info.enabled || d.preinitConnected) {
       s.pose.state = TrackingState::Disconnected;
@@ -1924,6 +1932,13 @@ void SessionImpl::LoadSettings() {
     }
     for (const auto& serial : j.value("disabledDevices", std::vector<std::string>{})) disabled_.insert(serial);
     for (const auto& serial : j.value("disableImuDevices", std::vector<std::string>{})) disableImuDevices_.insert(serial);
+    if (const auto smoothing = j.find("deviceMotionSmoothingMs"); smoothing != j.end() && smoothing->is_object()) {
+      for (const auto& [serial, value] : smoothing->items()) {
+        if (!value.is_number()) continue;
+        const double ms = value.get<double>();
+        if (std::isfinite(ms) && ms > 0) deviceMotionSmoothing_[serial] = std::clamp(ms, 0.0, 150.0) / 1000.0;
+      }
+    }
     if (j.contains("mixedLight")) {
       // 1.0 and 2.0 base stations together: true/false, or
       // {"enabled": true, "controllers": true, "trackers": true, "scout": true, "preferLh2": false,
@@ -2098,6 +2113,10 @@ void SessionImpl::SaveSettings() {
     j["disabledDevices"] = std::vector<std::string>(disabled_.begin(), disabled_.end());
     if (!disableImuDevices_.empty() || j.contains("disableImuDevices"))
       j["disableImuDevices"] = std::vector<std::string>(disableImuDevices_.begin(), disableImuDevices_.end());
+    if (!deviceMotionSmoothing_.empty() || j.contains("deviceMotionSmoothingMs")) {
+      j["deviceMotionSmoothingMs"] = json::object();
+      for (const auto& [serial, seconds] : deviceMotionSmoothing_) j["deviceMotionSmoothingMs"][serial] = seconds * 1000;
+    }
     const std::filesystem::path target(settingsPath_);
     if (target.has_parent_path()) std::filesystem::create_directories(target.parent_path());
     const std::string temp = settingsPath_ + ".tmp";
@@ -2112,6 +2131,20 @@ void SessionImpl::SaveSettings() {
   } catch (const std::exception& e) {
     Emit(SessionEventType::Log, "", "saving settings " + settingsPath_ + ": " + e.what());
   }
+}
+
+void SessionImpl::SetDeviceMotionSmoothing(const std::string& serial, double seconds) {
+  if (!std::isfinite(seconds)) return;
+  seconds = std::clamp(seconds, 0.0, 0.15);
+  std::lock_guard lock(mutex_);
+  const auto found = devices_.find(serial);
+  if (found != devices_.end() && found->second.info.role == DeviceRole::Hmd) return;
+  if (DeviceMotionSmoothing(serial) == seconds) return;
+  if (seconds > 0) deviceMotionSmoothing_[serial] = seconds;
+  else deviceMotionSmoothing_.erase(serial);
+  if (found != devices_.end() && found->second.tracker) found->second.tracker->SetMotionSmoothing(seconds);
+  Emit(SessionEventType::Log, serial, serial + ": motion smoothing " + std::to_string(seconds * 1000) + " ms", LogLevel::Info);
+  SaveSettings();
 }
 
 void SessionImpl::SetDeviceImuDisabled(const std::string& serial, bool disabled) {
@@ -2146,6 +2179,7 @@ void SessionImpl::SetDeviceEnabled(const std::string& serial, bool enabled) {
       d.tracker = std::make_unique<DeviceTracker>(serial, model, &room_);
       d.tracker->SetSmoothing(smoothPosition_, smoothRotation_);
       d.tracker->SetReportAcceleration(reportAcceleration_);
+      d.tracker->SetMotionSmoothing(d.info.role == DeviceRole::Hmd ? 0 : DeviceMotionSmoothing(serial));
       d.tracker->SetHoldStill(d.info.role != DeviceRole::Hmd);  // a still head must not freeze the view
       if (disableImuDevices_.count(serial)) {
         d.tracker->SetImuDisabled(true);
@@ -2188,6 +2222,7 @@ void SessionImpl::ResetRoomLocked(const std::string& why) {
     d.tracker = std::make_unique<DeviceTracker>(id, model, &room_);
     d.tracker->SetSmoothing(smoothPosition_, smoothRotation_);
     d.tracker->SetReportAcceleration(reportAcceleration_);
+    d.tracker->SetMotionSmoothing(d.info.role == DeviceRole::Hmd ? 0 : DeviceMotionSmoothing(id));
     d.tracker->SetHoldStill(d.info.role != DeviceRole::Hmd);  // a still head must not freeze the view
     if (disableImuDevices_.count(id)) {
       d.tracker->SetImuDisabled(true);

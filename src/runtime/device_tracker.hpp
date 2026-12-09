@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "lh/session.hpp"
+#include "motion_smoother.hpp"
 #include "room_map.hpp"
 #include "room_solver.hpp"
 #include "tracking/lighthouse_direct.hpp"
@@ -58,6 +59,8 @@ class DeviceTracker {
   // Whether the output carries the acceleration (hosts predict with it; settings.json
   // "acceleration").
   void SetReportAcceleration(bool on) { reportAcceleration_ = on; }
+  // Optional filtering of motion itself, not just optical corrections; 0 bypasses it.
+  void SetMotionSmoothing(double seconds) { motionSmoother_.SetTimeConstant(seconds); }
   // Disable IMU integration for this device (optical-only tracking for a defective IMU).
   void SetImuDisabled(bool on);
   void Restart() { ResetFilter(); }   // a fresh filter (bootstraps again from light)
@@ -206,6 +209,7 @@ class DeviceTracker {
   // Output glide time constants in s (settings.json "smoothing"; 0 = corrections show at once).
   double smoothPosition_ = kDefaultSmoothing, smoothRotation_ = kDefaultSmoothing;
   bool reportAcceleration_ = true;
+  MotionSmoother motionSmoother_;
   bool imuDisabled_ = false;
   std::map<uint32_t, double> lastUsed_;
   // consecutive well-lit frames of a base the filter rejected, per sweep axis: a view of

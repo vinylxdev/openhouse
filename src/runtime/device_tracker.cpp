@@ -84,6 +84,7 @@ void DeviceTracker::SetImuDisabled(bool on) {
 }
 
 void DeviceTracker::ResetFilter() {
+  motionSmoother_.Reset();
   ++lightDiag_.resets;
   filter_ = std::make_unique<LighthouseDirect>(model_);
   refusedLit_ = 0;
@@ -152,6 +153,16 @@ void DeviceTracker::Process() {
   SyncRoom();
   CheckHealth();
   UpdateOutput();
+  if (motionSmoother_.Enabled() && smoothOutput_ && output_.valid &&
+      output_.state == TrackingState::Tracking && !heldPose_) {
+    const auto& motion = motionSmoother_.Update(output_.deviceTime, output_.worldFromImu);
+    output_.worldFromImu = motion.pose;
+    output_.velocity = motion.velocity;
+    output_.angularVelocity = motion.angularVelocity;
+    output_.acceleration.setZero();
+  } else {
+    motionSmoother_.Reset();
+  }
   const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - processStart).count();
   lightDiag_.processMaxMs = std::max(lightDiag_.processMaxMs, ms);
   lightDiag_.processSumMs += ms;

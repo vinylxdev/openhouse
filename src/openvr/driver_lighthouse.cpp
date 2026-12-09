@@ -2559,6 +2559,23 @@ class Provider : public IServerTrackedDeviceProvider {
       session_->SetDeviceEnabled(serial, j.value("enabled", true));
       return true;
     }
+    if (cmd == "motionSmoothing") {
+      const auto value = j.find("milliseconds");
+      if (serial.empty() || value == j.end() || !value->is_number()) {
+        *error = "motion smoothing needs a device serial and milliseconds";
+        return false;
+      }
+      const double ms = value->get<double>();
+      if (!std::isfinite(ms) || ms < 0 || ms > 150) { *error = "motion smoothing must be 0..150 ms"; return false; }
+      const auto device = std::find_if(snapshot_.devices.begin(), snapshot_.devices.end(),
+                                     [&](const auto& d) { return d.info.serial == serial; });
+      if (device == snapshot_.devices.end() || device->info.role == lh::DeviceRole::Hmd) {
+        *error = "motion smoothing needs a controller or tracker";
+        return false;
+      }
+      session_->SetDeviceMotionSmoothing(serial, ms / 1000.0);
+      return true;
+    }
     if (cmd == "imu") {
       session_->SetDeviceImuDisabled(serial, !j.value("enabled", true));
       return true;

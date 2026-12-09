@@ -795,6 +795,16 @@ void Ui::Devices() {
     if (ImGui::Checkbox(TR("Disable IMU (optical only, use only if faulty IMU)"), &imuOff))
       Send(json{{"cmd", "imu"}, {"serial", d->serial}, {"enabled", !imuOff}}.dump(), lh::i18n::Fmt(imuOff ? TR("IMU off %s") : TR("IMU on %s"), d->serial.c_str()));
     Tip(TR("For a device with a broken IMU"));
+    static std::map<std::string, float> motionEditing;
+    float smoothing = motionEditing.count(d->serial) ? motionEditing[d->serial] : float(d->motionSmoothingMs);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 20);
+    if (ImGui::SliderFloat(TR("Motion smoothing"), &smoothing, 0, 150, TR("%.0f ms")))
+      motionEditing[d->serial] = std::round(smoothing / 5) * 5;
+    Tip(TR("Smooths motion and prediction. Adds lag; 0 is off. Leave headset calibration trackers at 0."));
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+      Send(json{{"cmd", "motionSmoothing"}, {"serial", d->serial}, {"milliseconds", motionEditing[d->serial]}}.dump(), TR("Motion smoothing"));
+      motionEditing.erase(d->serial);
+    }
   }
   ImGui::SeparatorText(TR("Light"));
   if (d->coverage.empty()) ImGui::TextDisabled(TR("None"));

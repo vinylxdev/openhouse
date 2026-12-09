@@ -120,6 +120,7 @@ struct DeviceInfo {
   bool connected = false;
   bool enabled = true;          // disabled devices are listed but ignored entirely
   bool imuDisabled = false;     // optical-only tracking (settings.json disableImuDevices)
+  double motionSmoothingMs = 0; // optional per-device motion filtering; 0 bypasses it
   std::optional<int> batteryPercent;
   bool charging = false;
   std::string configJson;       // full device JSON (empty for bases)
@@ -311,6 +312,9 @@ class Session {
   virtual void SetDeviceEnabled(const std::string& serial, bool enabled) = 0;
   // Optical-only tracking for a device with a broken IMU; saved in settings.json (disableImuDevices).
   virtual void SetDeviceImuDisabled(const std::string& serial, bool disabled) = 0;
+  // Smooth a controller/tracker's motion and prediction velocities (0..0.15 s).
+  // Saved per serial in settings.json deviceMotionSmoothingMs. Headsets are excluded.
+  virtual void SetDeviceMotionSmoothing(const std::string& serial, double seconds) { (void)serial; (void)seconds; }
   // Output tuning, for every device, applied at once: how long corrections take to show
   // (glide time constants, s; 0 = at once) and whether poses carry the acceleration for
   // the host to predict with. Defaults 0.06 s, 0.06 s, true.

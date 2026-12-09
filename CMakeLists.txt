@@ -576,7 +576,8 @@ if(LH_BUILD_TESTS)
     add_test(NAME openvr_driver COMMAND lh_openvr_host_test $<TARGET_FILE:driver_lighthouse>
       ${CMAKE_SOURCE_DIR}/tests/data/captures/session-20261016-142931Z-147083/input.lhraw 14)
   endif()
-  add_executable(lh_runtime_tests tests/runtime/test_runtime.cpp)
+  add_executable(lh_runtime_tests tests/runtime/test_runtime.cpp tests/runtime/test_motion_smoother.cpp
+                 tests/runtime/test_session_motion_smoothing.cpp)
   target_include_directories(lh_runtime_tests PRIVATE src tests)
   target_compile_definitions(lh_runtime_tests PRIVATE LH_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   if(LH_BUILD_USB)
